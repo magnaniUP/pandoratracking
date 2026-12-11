@@ -96,18 +96,11 @@ function buildClientPreviewUrl(form, campaigns, domains) {
     return `${protocol}://${selectedDomain.domain_name}/r/CODIGO`;
   }
 
-  const selectedCamp = campaigns.find((c) => c.id === form.campaign_id);
-  const originSource = selectedCamp?.destination_url || form.original_url;
-  if (originSource) {
-    try {
-      const parsed = new URL(originSource.trim());
-      return `${parsed.origin}/r/CODIGO`;
-    } catch {
-      // ignora enquanto digita
-    }
-  }
-
-  return "https://seudominio.com/r/CODIGO";
+  const appBase =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_APP_URL || "https://pandoratracking.vercel.app";
+  return `${appBase.replace(/\/+$/, "")}/r/CODIGO`;
 }
 
 function formatDate(iso) {

@@ -6,6 +6,7 @@ import {
 } from "@/lib/db/trackingLinks";
 import { getCampaigns } from "@/lib/db/campaigns";
 import { getDomains } from "@/lib/db/domains";
+import { resolveRequestOrigin } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const requestOrigin = new URL(request.url).origin;
+    const requestOrigin = resolveRequestOrigin(request);
 
     const link = await createTrackingLink({
       userId: user.id,

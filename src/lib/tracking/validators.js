@@ -127,26 +127,12 @@ export function buildParameterizedUrl(
 export function buildTrackingUrl({
   domainName,
   trackingCode,
-  campaignDestinationUrl,
-  fallbackUrl,
   appOrigin,
 }) {
   if (domainName) {
     const isLocal = domainName.startsWith("localhost");
     const protocol = isLocal ? "http" : "https";
     return `${protocol}://${domainName}/r/${trackingCode}`;
-  }
-
-  const targetForOrigin = campaignDestinationUrl || fallbackUrl;
-  if (targetForOrigin) {
-    try {
-      const parsed = new URL(targetForOrigin);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return `${parsed.origin}/r/${trackingCode}`;
-      }
-    } catch {
-      // Continua para fallback seguro
-    }
   }
 
   const base = resolveAppBaseUrl(appOrigin);
