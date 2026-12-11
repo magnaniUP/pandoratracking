@@ -1,0 +1,555 @@
+// Prisma Schema — PandoraTracking / TrackFlow
+// Etapa 2 + Revisão Multi-Tenant: Infraestrutura Supabase PostgreSQL com isolamento por user_id e RLS
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =========================================================================
+// 1. MODELO: Campaigns (Armazenamento de Campanhas de Tráfego)
+// =========================================================================
+model Campaign {
+  id                    String    @id @default(uuid())
+  user_id               String?   @db.Uuid
+  name                  String    @db.VarChar(255)
+  product_name          String    @db.VarChar(255)
+  affiliate_platform_id String?   @db.VarChar(36)
+  traffic_source        String    @db.VarChar(100)
+  destination_url          String    @db.Text
+  status                      String    @default("ACTIVE") @db.VarChar(50)
+  presell_reference_seconds   Int       @default(60)
+  google_conversion_action_id String?   @db.VarChar(100)
+  created_at                  DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  // Relacionamentos
+  affiliate_platform    AffiliatePlatform? @relation(fields: [affiliate_platform_id], references: [id], onDelete: SetNull)
+  tracking_links        TrackingLink[]
+  clicks                Click[]
+  presell_events        PresellEvent[]
+  postbacks             Postback[]
+  sales                 Sale[]
+  ad_investments        AdInvestment[]
+
+  @@index([user_id])
+  @@index([user_id, created_at])
+  @@index([affiliate_platform_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("campaigns")
+}
+
+// =========================================================================
+// 2. MODELO: Domains (Domínios Personalizados de Rastreamento)
+// =========================================================================
+model Domain {
+  id           String         @id @default(uuid())
+  user_id      String?        @db.Uuid
+  domain_name  String         @db.VarChar(255)
+  status       String         @default("PENDING_VERIFICATION") @db.VarChar(50) // PENDING_VERIFICATION, VERIFIED, INACTIVE
+  dns_verified Boolean        @default(false)
+  ssl_enabled  Boolean        @default(false)
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+
+  // Relacionamentos
+  tracking_links TrackingLink[]
+
+  @@unique([user_id, domain_name], name: "unique_user_domain")
+  @@index([user_id])
+  @@index([status])
+  @@map("domains")
+}
+
+// =========================================================================
+// 3. MODELO: TrackingLinks (Links Rastreáveis Gerados)
+// =========================================================================
+model TrackingLink {
+  id            String    @id @default(uuid())
+  user_id       String?   @db.Uuid
+  campaign_id   String    @db.VarChar(36)
+  domain_id     String?   @db.VarChar(36)
+  name          String?   @db.VarChar(255)
+  original_url  String    @db.Text
+  tracking_url  String    @db.Text
+  tracking_code String    @unique @db.VarChar(100)
+  utm_source    String?   @db.VarChar(100)
+  utm_medium    String?   @db.VarChar(100)
+  utm_campaign  String?   @db.VarChar(100)
+  utm_content     String?   @db.VarChar(100)
+  utm_term        String?   @db.VarChar(100)
+  traffic_source  String?   @db.VarChar(100)
+  generation_mode String    @default("TRACKABLE") @db.VarChar(30) // PARAMETERS, TRACKABLE
+  subid_param     String?   @default("subid") @db.VarChar(50) // subid, aff_sub, click_id
+  capture_gclid   Boolean   @default(true)
+  capture_fbclid  Boolean   @default(true)
+  status          String    @default("ACTIVE") @db.VarChar(50) // ACTIVE, INACTIVE
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  // Relacionamentos
+  campaign      Campaign  @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  domain        Domain?   @relation(fields: [domain_id], references: [id], onDelete: SetNull)
+  clicks        Click[]
+
+  @@index([user_id])
+  @@index([campaign_id])
+  @@index([domain_id])
+  @@index([tracking_code])
+  @@index([status])
+  @@index([created_at])
+  @@map("tracking_links")
+}
+
+// =========================================================================
+// 3. MODELO: Clicks (Registro e Telemetria de Cliques)
+// =========================================================================
+model Click {
+  id               String    @id @default(uuid())
+  user_id          String?   @db.Uuid
+  campaign_id      String    @db.VarChar(36)
+  tracking_link_id String?   @db.VarChar(36)
+  click_id         String    @unique @db.VarChar(100)
+  gclid            String?   @db.VarChar(255)
+  gbraid           String?   @db.VarChar(255)
+  wbraid           String?   @db.VarChar(255)
+  fbclid           String?   @db.VarChar(255)
+  utm_source       String?   @db.VarChar(100)
+  utm_medium       String?   @db.VarChar(100)
+  utm_campaign     String?   @db.VarChar(100)
+  utm_content      String?   @db.VarChar(100)
+  utm_term         String?   @db.VarChar(100)
+  visitor_id       String?   @db.VarChar(100)
+  ip_hash          String?   @db.VarChar(128) // Hash anônimo (SHA-256 + salt) — LGPD/GDPR
+  user_agent       String?   @db.Text
+  referrer         String?   @db.Text
+  clicked_at       DateTime  @default(now())
+
+  // Relacionamentos
+  campaign         Campaign       @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  tracking_link    TrackingLink?  @relation(fields: [tracking_link_id], references: [id], onDelete: SetNull)
+  presell_events   PresellEvent[]
+  sales            Sale[]
+
+  @@index([user_id])
+  @@index([user_id, clicked_at])
+  @@index([campaign_id])
+  @@index([tracking_link_id])
+  @@index([click_id])
+  @@index([visitor_id])
+  @@index([gclid])
+  @@index([gbraid])
+  @@index([wbraid])
+  @@index([fbclid])
+  @@index([clicked_at])
+  @@index([utm_source])
+  @@map("clicks")
+}
+
+// =========================================================================
+// 4. MODELO: PresellEvents (Eventos de Comportamento na Presell)
+// =========================================================================
+model PresellEvent {
+  id                String    @id @default(uuid())
+  user_id           String?   @db.Uuid
+  campaign_id       String    @db.VarChar(36)
+  click_id          String?   @db.VarChar(100)
+  visitor_id        String?   @db.VarChar(100)
+  visit_id          String?   @db.VarChar(100)
+  event_type        String    @db.VarChar(50) // page_view, time_10s..120s, scroll_25..90, cta_click, page_exit
+  time_on_page      Int?      // Tempo ativo em segundos
+  stay_percentage   Float?    // Percentual de permanência em relação ao tempo de referência (0 a 100)
+  scroll_percentage Int?      // Profundidade de rolagem (0 a 100)
+  event_data        String?   @db.Text // Metadados adicionais em JSON padronizado
+  created_at        DateTime  @default(now())
+
+  // Relacionamentos
+  campaign          Campaign  @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  click             Click?    @relation(fields: [click_id], references: [click_id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([user_id, created_at])
+  @@index([campaign_id])
+  @@index([campaign_id, created_at])
+  @@index([click_id])
+  @@index([visitor_id])
+  @@index([visit_id])
+  @@index([event_type])
+  @@index([created_at])
+  @@map("presell_events")
+}
+
+// =========================================================================
+// 5. MODELO: AffiliatePlatforms (Redes de Afiliados Internacionais — Catálogo Global)
+// =========================================================================
+model AffiliatePlatform {
+  id                String       @id @default(uuid())
+  name              String       @db.VarChar(100)
+  slug              String       @unique @db.VarChar(100)
+  description       String?      @db.Text
+  adapter_verified  Boolean      @default(false)
+  supported_methods String       @default("GET,POST") @db.VarChar(50)
+  status            String       @default("ACTIVE") @db.VarChar(50)
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @updatedAt
+
+  // Relacionamentos
+  campaigns         Campaign[]
+  postbacks         Postback[]
+  postback_logs     PostbackLog[]
+  sales             Sale[]
+
+  @@index([slug])
+  @@index([status])
+  @@map("affiliate_platforms")
+}
+
+// =========================================================================
+// 6. MODELO: Postbacks (Configurações de Notificação por Rede)
+// =========================================================================
+model Postback {
+  id                        String             @id @default(uuid())
+  user_id                   String?            @db.Uuid
+  campaign_id               String?            @db.VarChar(36)
+  affiliate_platform_id     String             @db.VarChar(36)
+  name                      String?            @db.VarChar(255)
+  postback_url              String             @db.Text
+  secret_token_hash         String?            @db.VarChar(128)
+  secret_token_preview      String?            @db.VarChar(24)
+  encrypted_platform_secret String?            @db.Text
+  click_id_param            String             @default("click_id") @db.VarChar(50)
+  parameter_mapping         String?            @db.Text
+  configuration             String?            @db.Text
+  status                    String             @default("ACTIVE") @db.VarChar(50)
+  created_at                DateTime           @default(now())
+  updated_at                DateTime           @updatedAt
+
+  // Relacionamentos
+  campaign                  Campaign?          @relation(fields: [campaign_id], references: [id], onDelete: Cascade)
+  affiliate_platform        AffiliatePlatform  @relation(fields: [affiliate_platform_id], references: [id], onDelete: Cascade)
+  postback_logs             PostbackLog[]
+
+  @@index([user_id])
+  @@index([campaign_id])
+  @@index([affiliate_platform_id])
+  @@index([status])
+  @@map("postbacks")
+}
+
+// =========================================================================
+// 7. MODELO: Sales (Vendas e Comissões Confirmadas)
+// =========================================================================
+model Sale {
+  id                    String              @id @default(uuid())
+  user_id               String?             @db.Uuid
+  campaign_id           String?             @db.VarChar(36)
+  click_id              String?             @db.VarChar(100)
+  affiliate_platform_id String              @db.VarChar(36)
+  transaction_id        String              @db.VarChar(150)
+  product_name          String              @db.VarChar(255)
+  sale_amount           Decimal             @db.Decimal(10, 2)
+  commission_amount     Decimal?            @db.Decimal(10, 2)
+  currency              String              @default("USD") @db.VarChar(10)
+  sale_status           String              @default("APPROVED") @db.VarChar(50) // APPROVED, PENDING, REFUNDED, CANCELLED, REJECTED, CHARGEBACK
+  attribution_status    String              @default("ATTRIBUTED") @db.VarChar(30) // ATTRIBUTED, UNATTRIBUTED
+  attribution_reason    String?             @db.Text
+  sale_date             DateTime
+  raw_payload           String?             @db.Text
+  created_at            DateTime            @default(now())
+  updated_at            DateTime            @updatedAt
+
+  // Relacionamentos
+  campaign              Campaign?           @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+  click                 Click?              @relation(fields: [click_id], references: [click_id], onDelete: SetNull)
+  affiliate_platform    AffiliatePlatform   @relation(fields: [affiliate_platform_id], references: [id], onDelete: Restrict)
+  conversion_logs       ConversionLog[]
+  notification_logs     NotificationLog[]
+  postback_logs         PostbackLog[]
+  status_history        SaleStatusHistory[]
+
+  // Restrição de unicidade crucial: impede duplicação da mesma transação na mesma rede
+  @@unique([affiliate_platform_id, transaction_id], name: "unique_platform_transaction")
+  @@index([user_id])
+  @@index([user_id, sale_date])
+  @@index([campaign_id])
+  @@index([click_id])
+  @@index([affiliate_platform_id])
+  @@index([transaction_id])
+  @@index([sale_date])
+  @@index([created_at])
+  @@index([sale_status])
+  @@index([attribution_status])
+  @@map("sales")
+}
+
+// =========================================================================
+// 7B. MODELO: PostbackLogs (Histórico e Diagnóstico de Recebimentos)
+// =========================================================================
+model PostbackLog {
+  id                      String             @id @default(uuid())
+  user_id                 String?            @db.Uuid
+  postback_id             String?            @db.VarChar(36)
+  affiliate_platform_id   String             @db.VarChar(36)
+  campaign_id             String?            @db.VarChar(36)
+  sale_id                 String?            @db.VarChar(36)
+  http_method             String             @db.VarChar(10)
+  request_signature_valid Boolean            @default(false)
+  processing_status       String             @db.VarChar(50) // SUCCESS, UNATTRIBUTED, AUTH_FAILED, DUPLICATE_REPLAY, INVALID_PAYLOAD, ERROR
+  error_message           String?            @db.Text
+  transaction_id          String?            @db.VarChar(150)
+  click_id_received       String?            @db.VarChar(150)
+  sale_amount             Decimal?           @db.Decimal(10, 2)
+  currency                String?            @db.VarChar(10)
+  sale_status             String?            @db.VarChar(50)
+  sanitized_payload       String?            @db.Text
+  created_at              DateTime           @default(now())
+
+  // Relacionamentos
+  postback                Postback?          @relation(fields: [postback_id], references: [id], onDelete: SetNull)
+  affiliate_platform      AffiliatePlatform  @relation(fields: [affiliate_platform_id], references: [id], onDelete: Restrict)
+  sale                    Sale?              @relation(fields: [sale_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([postback_id])
+  @@index([affiliate_platform_id])
+  @@index([campaign_id])
+  @@index([processing_status])
+  @@index([created_at])
+  @@map("postback_logs")
+}
+
+// =========================================================================
+// 7C. MODELO: SaleStatusHistory (Histórico de Atualizações de Status)
+// =========================================================================
+model SaleStatusHistory {
+  id              String   @id @default(uuid())
+  user_id         String?  @db.Uuid
+  sale_id         String   @db.VarChar(36)
+  previous_status String?  @db.VarChar(50)
+  new_status      String   @db.VarChar(50)
+  source          String   @default("POSTBACK") @db.VarChar(50)
+  note            String?  @db.Text
+  created_at      DateTime @default(now())
+
+  // Relacionamentos
+  sale            Sale     @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([sale_id])
+  @@index([created_at])
+  @@map("sale_status_history")
+}
+
+// =========================================================================
+// 8. MODELO: GoogleConnections (Conexão e Credenciais Google Ads)
+// =========================================================================
+model GoogleConnection {
+  id                    String    @id @default(uuid())
+  user_id               String?   @db.Uuid
+  customer_id           String?   @db.VarChar(100)
+  login_customer_id     String?   @db.VarChar(100)
+  account_name          String?   @db.VarChar(255)
+  conversion_action_id  String?   @db.VarChar(100)
+  default_currency      String    @default("USD") @db.VarChar(10)
+  timezone              String    @default("America/Sao_Paulo") @db.VarChar(100)
+  event_type            String    @default("PURCHASE") @db.VarChar(50)
+  send_statuses         String    @default("APPROVED") @db.VarChar(100)
+  use_commission_value  Boolean   @default(true)
+  feed_token_hash       String?   @db.VarChar(128)
+  feed_token_preview    String?   @db.VarChar(24)
+  feed_conversion_name  String?   @db.VarChar(255)
+  connection_status     String    @default("DISCONNECTED") @db.VarChar(50) // DISCONNECTED, AWAITING_AUTH, CONNECTED, INVALID_CREDENTIALS, INSUFFICIENT_ACCESS, API_ERROR, INCOMPLETE
+  last_verified_at      DateTime?
+  last_error            String?   @db.Text
+  encrypted_credentials String?   @db.Text // Criptografado com AES-256-GCM
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  @@index([user_id])
+  @@map("google_connections")
+}
+
+// =========================================================================
+// 9. MODELO: TelegramConnections (Conexão e Credenciais Telegram)
+// =========================================================================
+model TelegramConnection {
+  id                    String    @id @default(uuid())
+  user_id               String?   @db.Uuid
+  bot_token_encrypted   String?   @db.Text // Criptografado com AES-256-GCM
+  bot_username          String?   @db.VarChar(100)
+  chat_id               String?   @db.VarChar(100)
+  connection_status     String    @default("DISCONNECTED") @db.VarChar(50)
+  last_verified_at      DateTime?
+  last_error            String?   @db.Text
+  notifications_enabled Boolean   @default(true)
+  notify_approved       Boolean   @default(true)
+  notify_pending        Boolean   @default(true)
+  notify_refunded       Boolean   @default(true)
+  notify_cancelled      Boolean   @default(true)
+  notify_rejected       Boolean   @default(true)
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
+
+  @@index([user_id])
+  @@map("telegram_connections")
+}
+
+// =========================================================================
+// 10. MODELO: ConversionLogs (Histórico de Conversões para o Google Ads)
+// =========================================================================
+model ConversionLog {
+  id                   String    @id @default(uuid())
+  user_id              String?   @db.Uuid
+  sale_id              String    @db.VarChar(36)
+  campaign_id          String?   @db.VarChar(36)
+  click_id             String?   @db.VarChar(100)
+  identifier_type      String?   @db.VarChar(20) // GCLID, GBRAID, WBRAID
+  identifier_value     String?   @db.VarChar(255)
+  conversion_action_id String?   @db.VarChar(100)
+  conversion_value     Decimal?  @db.Decimal(10, 2)
+  currency_code        String?   @db.VarChar(10)
+  conversion_date_time String?   @db.VarChar(50)
+  order_id             String?   @db.VarChar(150)
+  conversion_status    String    @db.VarChar(50) // PENDING, SENDING, SENT, FAILED, UNATTRIBUTED, AWAITING_CONFIG, ADJUSTMENT_PENDING, RETRACTED
+  adjustment_type      String    @default("NONE") @db.VarChar(30) // NONE, RETRACTION
+  adjustment_status    String?   @db.VarChar(30)
+  response_message     String?   @db.Text
+  api_response_raw     String?   @db.Text
+  attempts             Int       @default(0)
+  last_attempt_at      DateTime?
+  next_retry_at        DateTime?
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
+
+  // Relacionamentos
+  sale                 Sale      @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@unique([sale_id, adjustment_type], name: "unique_sale_google_conversion")
+  @@index([user_id])
+  @@index([sale_id])
+  @@index([campaign_id])
+  @@index([conversion_status])
+  @@index([next_retry_at])
+  @@index([created_at])
+  @@map("conversion_logs")
+}
+
+// =========================================================================
+// 11. MODELO: NotificationLogs (Histórico de Alertas para o Telegram)
+// =========================================================================
+model NotificationLog {
+  id                  String    @id @default(uuid())
+  user_id             String?   @db.Uuid
+  sale_id             String    @db.VarChar(36)
+  event_type          String?   @db.VarChar(50) // APPROVED, PENDING, REFUNDED, CANCELLED, REJECTED
+  notification_status String    @db.VarChar(50) // PENDING, SENT, FAILED
+  response_message    String?   @db.Text
+  attempts            Int       @default(0)
+  sent_at             DateTime?
+  next_retry_at       DateTime?
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @updatedAt
+
+  // Relacionamentos
+  sale                Sale      @relation(fields: [sale_id], references: [id], onDelete: Cascade)
+
+  @@unique([sale_id, event_type], name: "unique_sale_telegram_event")
+  @@index([user_id])
+  @@index([sale_id])
+  @@index([notification_status])
+  @@index([created_at])
+  @@map("notification_logs")
+}
+
+// =========================================================================
+// 12. MODELO: AdInvestments (Investimentos em Anúncios Manuais / Futuros APIs)
+// =========================================================================
+model AdInvestment {
+  id                 String    @id @default(uuid())
+  user_id            String?   @db.Uuid
+  campaign_id        String?   @db.VarChar(36)
+  traffic_source     String    @db.VarChar(100)
+  investment_date    DateTime
+  amount             Decimal   @db.Decimal(12, 2)
+  currency           String    @default("USD") @db.VarChar(10)
+  notes              String?   @db.Text
+  source_type        String    @default("MANUAL") @db.VarChar(30) // MANUAL, GOOGLE_ADS_API, META_ADS_API
+  external_reference String?   @db.VarChar(150)
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  // Relacionamentos
+  campaign           Campaign? @relation(fields: [campaign_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([user_id, investment_date])
+  @@index([campaign_id])
+  @@index([traffic_source])
+  @@index([investment_date])
+  @@index([currency])
+  @@map("ad_investments")
+}
+
+// =========================================================================
+// 13. MODELO: SystemSettings (Configurações Gerais, Rastreamento e Privacidade)
+// =========================================================================
+model SystemSetting {
+  id                                String    @id @default(uuid())
+  user_id                           String    @unique @db.Uuid
+  system_name                       String    @default("Pandoratracking") @db.VarChar(100)
+  admin_name                        String    @default("Administrador") @db.VarChar(150)
+  language                          String    @default("pt-BR") @db.VarChar(20)
+  timezone                          String    @default("America/Sao_Paulo") @db.VarChar(100)
+  default_currency                  String    @default("USD") @db.VarChar(10)
+  date_format                       String    @default("DD/MM/YYYY") @db.VarChar(30)
+  compact_tables                    Boolean   @default(false)
+  auto_refresh_seconds              Int       @default(60)
+  default_utm_source                String?   @db.VarChar(100)
+  default_utm_medium                String?   @db.VarChar(100)
+  default_click_id_param            String    @default("click_id") @db.VarChar(50)
+  default_subid_param               String    @default("subid") @db.VarChar(50)
+  default_presell_reference_seconds Int       @default(60)
+  capture_scroll_events             Boolean   @default(true)
+  capture_time_events               Boolean   @default(true)
+  capture_cta_events                Boolean   @default(true)
+  visitor_id_cookie_days            Int       @default(30)
+  require_consent_banner            Boolean   @default(false)
+  anonymize_ip                      Boolean   @default(true)
+  anonymize_user_agent              Boolean   @default(false)
+  clicks_retention_days             Int       @default(180)
+  presell_retention_days            Int       @default(90)
+  logs_retention_days               Int       @default(90)
+  last_cleanup_at                   DateTime?
+  created_at                        DateTime  @default(now())
+  updated_at                        DateTime  @updatedAt
+
+  @@map("system_settings")
+}
+
+// =========================================================================
+// 14. MODELO: AuditLogs (Auditoria de Segurança e Eventos Administrativos)
+// =========================================================================
+model AuditLog {
+  id          String   @id @default(uuid())
+  user_id     String?  @db.Uuid
+  event_type  String   @db.VarChar(80)
+  description String   @db.Text
+  entity_type String?  @db.VarChar(80)
+  entity_id   String?  @db.VarChar(100)
+  result      String   @default("SUCCESS") @db.VarChar(30) // SUCCESS, FAILURE, BLOCKED
+  ip_hash     String?  @db.VarChar(128)
+  created_at  DateTime @default(now())
+
+  @@index([user_id])
+  @@index([user_id, created_at])
+  @@index([event_type])
+  @@index([result])
+  @@index([created_at])
+  @@map("audit_logs")
+}
