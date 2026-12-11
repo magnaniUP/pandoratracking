@@ -108,8 +108,11 @@ export function formatSaleTelegramMessage(
     rawPayload.status ||
     rawPayload.billing_status ||
     "";
-  const cleanRawStatus =
-    rawStatus && !/^\{.+\}$/.test(String(rawStatus)) ? ` (${rawStatus})` : "";
+  const cleanRawStatus = rawStatus
+    ? /^\{.+\}$/.test(String(rawStatus))
+      ? ` (teste sem substituição da macro ${rawStatus})`
+      : ` (${rawStatus})`
+    : "";
   const leadState = `${
     LEAD_STATUS_LABELS[eventType] || eventType
   }${cleanRawStatus}`;

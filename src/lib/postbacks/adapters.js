@@ -29,7 +29,7 @@ export function normalizeSaleStatus(rawStatus) {
     return "APPROVED";
   }
 
-  if (["pending", "hold", "waiting", "unpaid", "reminding", "valid", "cart", "2"].includes(s)) {
+  if (["new", "created", "lead", "pending", "hold", "waiting", "unpaid", "reminding", "valid", "cart", "2"].includes(s)) {
     return "PENDING";
   }
 
