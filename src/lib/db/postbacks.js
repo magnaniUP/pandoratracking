@@ -405,6 +405,20 @@ export async function processIncomingPostback({
 
   const norm = parsed.normalized;
 
+  // Sanitiza macros literais não substituídas (ex.: botões de teste de plataformas como {lead_guid})
+  const isMacroPlaceholder = (val) =>
+    typeof val === "string" && /^(\{[^}]+\}|\[[^\]]+\])$/.test(val.trim());
+
+  if (isMacroPlaceholder(norm.transaction_id)) {
+    norm.transaction_id = `teste-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
+  }
+  if (isMacroPlaceholder(norm.currency)) {
+    norm.currency = "USD";
+  }
+  if (isMacroPlaceholder(norm.click_id)) {
+    norm.click_id = null;
+  }
+
   // 4. Localiza o clique estritamente por click_id (nunca por IP ou horário aproximado!)
   let matchedClick = null;
   if (norm.click_id) {
@@ -520,8 +534,8 @@ export async function processIncomingPostback({
     },
   });
 
-  // Dispara notificação automática no Telegram (sem bloquear o registro da venda em caso de falha)
-  if (processingStatus !== "DUPLICATE_REPLAY" && postback.user_id) {
+  // Dispara notificação automática no Telegram (deduplicação por evento já garantida em dispatchTelegramNotificationForSale)
+  if (postback.user_id) {
     try {
       await dispatchTelegramNotificationForSale({
         saleId: saleRecord.id,
@@ -532,13 +546,15 @@ export async function processIncomingPostback({
       console.error("[Postback -> Telegram] Falha não-bloqueante:", telegramErr?.message);
     }
 
-    try {
-      await processGoogleAdsConversionForSale({
-        saleId: saleRecord.id,
-        userId: postback.user_id,
-      });
-    } catch (gadsErr) {
-      console.error("[Postback -> Google Ads] Falha não-bloqueante:", gadsErr?.message);
+    if (processingStatus !== "DUPLICATE_REPLAY") {
+      try {
+        await processGoogleAdsConversionForSale({
+          saleId: saleRecord.id,
+          userId: postback.user_id,
+        });
+      } catch (gadsErr) {
+        console.error("[Postback -> Google Ads] Falha não-bloqueante:", gadsErr?.message);
+      }
     }
   }
 
