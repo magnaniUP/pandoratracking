@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { resolveAppBaseUrl } from "@/lib/url";
 
 /**
  * Valida e normaliza um nome de domínio (ex: track.meudominio.com).
@@ -148,10 +149,6 @@ export function buildTrackingUrl({
     }
   }
 
-  const base = (
-    appOrigin ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000"
-  ).replace(/\/+$/, "");
+  const base = resolveAppBaseUrl(appOrigin);
   return `${base}/r/${trackingCode}`;
 }

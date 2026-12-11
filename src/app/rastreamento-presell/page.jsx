@@ -248,7 +248,7 @@ export default function RastreamentoPresellPage() {
   const appOrigin =
     typeof window !== "undefined"
       ? window.location.origin
-      : process.env.NEXT_PUBLIC_APP_URL || "https://SEU-DOMINIO.com";
+      : process.env.NEXT_PUBLIC_APP_URL || "https://pandoratracking.vercel.app";
 
   const generatedScriptTag = useMemo(() => {
     const campId = installCampaignId || "ID_DA_CAMPANHA";

@@ -327,7 +327,9 @@ export default function GoogleAdsPage() {
   const callbackUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/api/google-ads/oauth/callback`
-      : "/api/google-ads/oauth/callback";
+      : `${
+          process.env.NEXT_PUBLIC_APP_URL || "https://pandoratracking.vercel.app"
+        }/api/google-ads/oauth/callback`;
 
   return (
     <AppLayout title="Integração com Google Ads">

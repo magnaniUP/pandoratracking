@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import prisma from "@/lib/prisma";
+import { resolveAppBaseUrl } from "@/lib/url";
 import { assertResourceOwnership } from "@/lib/auth/session";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { dispatchTelegramNotificationForSale } from "@/lib/db/telegram";
@@ -181,11 +182,7 @@ export async function createPostbackConfig({
   const tokenHash = hashToken(rawToken);
   const tokenPreview = `${rawToken.slice(0, 3)}...${rawToken.slice(-3)}`;
 
-  const baseOrigin = (
-    appOrigin ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000"
-  ).replace(/\/+$/, "");
+  const baseOrigin = resolveAppBaseUrl(appOrigin);
 
   const macroSuffix = getPlatformMacroTemplate(
     platform.slug,

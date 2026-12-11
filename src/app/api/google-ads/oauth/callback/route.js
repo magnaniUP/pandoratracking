@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { exchangeOAuthCode } from "@/lib/googleAds/client";
+import { resolveRequestOrigin } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export async function GET(request) {
   const state = url.searchParams.get("state");
   const oauthError = url.searchParams.get("error");
 
-  const redirectBase = `${url.origin}/google-ads`;
+  const origin = resolveRequestOrigin(request);
+  const redirectBase = `${origin}/google-ads`;
 
   if (oauthError) {
     return NextResponse.redirect(
@@ -52,7 +54,7 @@ export async function GET(request) {
     );
   }
 
-  const redirectUri = `${url.origin}/api/google-ads/oauth/callback`;
+  const redirectUri = `${origin}/api/google-ads/oauth/callback`;
   const exchanged = await exchangeOAuthCode({
     code,
     clientId: creds.client_id,

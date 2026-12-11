@@ -14,6 +14,7 @@ export function assertSameOrigin(request) {
 
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const vercelUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
 
   try {
     const originUrl = new URL(origin);
@@ -21,6 +22,12 @@ export function assertSameOrigin(request) {
       return { ok: true };
     }
     if (appUrl && originUrl.origin === new URL(appUrl).origin) {
+      return { ok: true };
+    }
+    if (vercelUrl && originUrl.origin === new URL(vercelUrl).origin) {
+      return { ok: true };
+    }
+    if (originUrl.origin === "https://pandoratracking.vercel.app") {
       return { ok: true };
     }
   } catch {

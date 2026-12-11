@@ -7,6 +7,7 @@ import {
   getAuthenticatedUser,
 } from "@/lib/auth/session";
 import { buildGoogleOAuthUrl } from "@/lib/googleAds/client";
+import { resolveRequestOrigin } from "@/lib/url";
 import {
   disconnectGoogleAds,
   generateGoogleAdsFeedUrl,
@@ -113,7 +114,7 @@ export async function POST(request) {
         );
       }
 
-      const origin = new URL(request.url).origin;
+      const origin = resolveRequestOrigin(request);
       const redirectUri = `${origin}/api/google-ads/oauth/callback`;
       const state = crypto.randomBytes(16).toString("hex");
       const url = buildGoogleOAuthUrl({

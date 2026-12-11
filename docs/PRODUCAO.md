@@ -24,9 +24,20 @@ openssl rand -hex 32
 ## 4. Implantação na Vercel
 1. Conecte o repositório na Vercel.
 2. Cadastre todas as variáveis listadas em `.env.example` nas **Environment Variables** (Production/Preview).
-3. Defina `NEXT_PUBLIC_APP_URL` com o domínio público final (`https://seu-dominio.com`).
+3. Defina `NEXT_PUBLIC_APP_URL` com o domínio público (`https://pandoratracking.vercel.app`).
 4. Build Command: `npx prisma generate && npm run build`.
 5. Todas as rotas de API são stateless/serverless (`export const dynamic = "force-dynamic"`), sem processos permanentes.
+
+### URLs Externas para Configurar com o Domínio Provisório
+- **Supabase Auth → URL Configuration:**
+  - Site URL: `https://pandoratracking.vercel.app`
+  - Redirect URLs: `https://pandoratracking.vercel.app/**`
+- **Google Cloud Console (OAuth 2.0):**
+  - Authorized redirect URI: `https://pandoratracking.vercel.app/api/google-ads/oauth/callback`
+- **Script de Presell (`public/tracking.js`):**
+  - `https://pandoratracking.vercel.app/tracking.js`
+- **Feed CSV Agendado do Google Ads:**
+  - `https://pandoratracking.vercel.app/api/google-ads/feed?uid=...&t=...`
 
 ## 5. Configuração das Integrações
 - **Plataformas de Afiliados:** cadastre postbacks em `/postbacks` utilizando os slugs oficiais e configure a URL gerada na rede de afiliados com o token secreto.

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import prisma from "@/lib/prisma";
+import { resolveAppBaseUrl } from "@/lib/url";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { assertResourceOwnership } from "@/lib/auth/session";
 import {
@@ -951,11 +952,7 @@ export async function generateGoogleAdsFeedUrl({
     });
   }
 
-  const base = (
-    appOrigin ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000"
-  ).replace(/\/+$/, "");
+  const base = resolveAppBaseUrl(appOrigin);
 
   const feedUrl = `${base}/api/google-ads/feed?uid=${userId}&t=${rawToken}`;
   return { ok: true, feedUrl, conversionName: cleanName };
