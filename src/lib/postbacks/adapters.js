@@ -152,7 +152,7 @@ export function getPlatformMacroTemplate(
       return `&${clickIdParam}={data1}&orderid={orderid}&sum={sum}&status={status}`;
     case "netvork":
     case "webvork":
-      return `&${clickIdParam}={utm_content}&lead_guid={lead_guid}&status_lead={status_lead}&money={money}&cy={currency}&utm_source={utm_source}&utm_medium={utm_medium}&utm_campaign={utm_campaign}&utm_term={utm_term}`;
+      return `&cid={utm_content}&lg={lead_guid}&st={status_lead}&m={money}&c={currency}&us={utm_source}&um={utm_medium}&uc={utm_campaign}&ut={utm_term}`;
     case "cpaget":
       return `&${clickIdParam}={sub1}&convid={convid}&status={status}&money={money}&currency={currency}&offer={offer}&date={date}`;
     case "custom":
@@ -310,6 +310,7 @@ export function parsePlatformPostback({
 
   const txKeys = [
     safeMapping.transaction_id,
+    "lg",
     "convid",
     "lead_guid",
     "transaction_id",
@@ -324,6 +325,7 @@ export function parsePlatformPostback({
 
   const amountKeys = [
     safeMapping.sale_amount,
+    "m",
     "money",
     "sale_amount",
     "amount",
@@ -339,11 +341,12 @@ export function parsePlatformPostback({
     "commission",
     "commission_amount",
     "COMMISSION_AMOUNT",
+    "m",
     "money",
     "payout",
   ];
 
-  const currencyKeys = [safeMapping.currency, "cy", "currency", "curr"];
+  const currencyKeys = [safeMapping.currency, "c", "cy", "currency", "curr"];
   const productKeys = [
     safeMapping.product_name,
     "product_name",
@@ -352,7 +355,7 @@ export function parsePlatformPostback({
     "offer_id",
     "offer",
   ];
-  const statusKeys = [safeMapping.sale_status, "status_lead", "sale_status", "status", "event"];
+  const statusKeys = [safeMapping.sale_status, "st", "status_lead", "sale_status", "status", "event"];
   const dateKeys = [safeMapping.sale_date, "sale_date", "created_at", "date"];
 
   const transactionId = pickFirst(payload, txKeys);
