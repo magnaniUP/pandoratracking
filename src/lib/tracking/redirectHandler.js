@@ -25,6 +25,23 @@ function isPrefetchRequest(request) {
   return purpose.includes("prefetch") || purpose.includes("preview");
 }
 
+function resolveCountryName(request) {
+  const code = (
+    request.headers.get("x-vercel-ip-country") ||
+    request.headers.get("cf-ipcountry") ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+  if (!code || code === "XX" || code === "T1") return null;
+  try {
+    const regionNames = new Intl.DisplayNames(["pt-BR"], { type: "region" });
+    return regionNames.of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
 /**
  * Motor público de rastreamento e redirecionamento (/r/[code] e /t/[code]).
  * Não expõe dados privados do banco e não confia em identificadores de proprietário da query string.
@@ -109,6 +126,7 @@ export async function handleTrackingRedirect(request, params) {
 
       const userAgent = request.headers.get("user-agent") || null;
       const referrer = request.headers.get("referer") || null;
+      const country = resolveCountryName(request);
 
       try {
         await createClick({
@@ -128,6 +146,7 @@ export async function handleTrackingRedirect(request, params) {
           ip_address: ipAddress,
           user_agent: userAgent,
           referrer,
+          country,
         });
       } catch (clickErr) {
         console.error(

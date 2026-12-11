@@ -348,13 +348,40 @@ export async function dispatchTelegramNotificationForSale({
     return { skipped: true, deduplicated: true };
   }
 
-  const sale = await prisma.sale.findUnique({
-    where: { id: saleId },
-    include: {
-      campaign: { select: { name: true } },
-      affiliate_platform: { select: { name: true } },
-    },
-  });
+  const [sale, googleConnection] = await Promise.all([
+    prisma.sale.findUnique({
+      where: { id: saleId },
+      include: {
+        campaign: {
+          select: {
+            name: true,
+            traffic_source: true,
+            google_conversion_action_id: true,
+          },
+        },
+        affiliate_platform: { select: { name: true } },
+        click: {
+          select: {
+            gclid: true,
+            gbraid: true,
+            wbraid: true,
+            utm_source: true,
+            utm_term: true,
+            user_agent: true,
+            referrer: true,
+            country: true,
+          },
+        },
+      },
+    }),
+    prisma.googleConnection.findFirst({
+      where: { user_id: userId },
+      select: {
+        conversion_action_id: true,
+        feed_conversion_name: true,
+      },
+    }),
+  ]);
 
   if (!sale) return { skipped: true };
 
@@ -372,7 +399,9 @@ export async function dispatchTelegramNotificationForSale({
     }));
 
   const botToken = decrypt(connection.bot_token_encrypted);
-  const message = formatSaleTelegramMessage(sale, eventType);
+  const message = formatSaleTelegramMessage(sale, eventType, {
+    googleConnection,
+  });
 
   let attempts = log.attempts || 0;
   let lastResult = null;

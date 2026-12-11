@@ -129,6 +129,7 @@ model Click {
   ip_hash          String?   @db.VarChar(128) // Hash anônimo (SHA-256 + salt) — LGPD/GDPR
   user_agent       String?   @db.Text
   referrer         String?   @db.Text
+  country          String?   @db.VarChar(100)
   clicked_at       DateTime  @default(now())
 
   // Relacionamentos

@@ -81,6 +81,7 @@ export async function createClick(data) {
     ip_address,
     user_agent,
     referrer,
+    country,
   } = data;
 
   if (!campaign_id || !click_id) {
@@ -115,6 +116,7 @@ export async function createClick(data) {
       ip_hash: ip_address ? hashIp(ip_address) : null,
       user_agent: user_agent ? String(user_agent).substring(0, 1000) : null,
       referrer: referrer ? String(referrer).substring(0, 1000) : null,
+      country: country ? String(country).trim().slice(0, 100) : null,
     },
   });
 }
