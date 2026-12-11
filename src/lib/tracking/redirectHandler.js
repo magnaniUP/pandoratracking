@@ -110,24 +110,31 @@ export async function handleTrackingRedirect(request, params) {
       const userAgent = request.headers.get("user-agent") || null;
       const referrer = request.headers.get("referer") || null;
 
-      await createClick({
-        user_id: link.user_id,
-        campaign_id: link.campaign_id,
-        tracking_link_id: link.id,
-        click_id: clickId,
-        gclid,
-        gbraid,
-        wbraid,
-        fbclid,
-        utm_source: utmSource,
-        utm_medium: utmMedium,
-        utm_campaign: utmCampaign,
-        utm_content: utmContent,
-        utm_term: utmTerm,
-        ip_address: ipAddress,
-        user_agent: userAgent,
-        referrer,
-      });
+      try {
+        await createClick({
+          user_id: link.user_id,
+          campaign_id: link.campaign_id,
+          tracking_link_id: link.id,
+          click_id: clickId,
+          gclid,
+          gbraid,
+          wbraid,
+          fbclid,
+          utm_source: utmSource,
+          utm_medium: utmMedium,
+          utm_campaign: utmCampaign,
+          utm_content: utmContent,
+          utm_term: utmTerm,
+          ip_address: ipAddress,
+          user_agent: userAgent,
+          referrer,
+        });
+      } catch (clickErr) {
+        console.error(
+          "[Tracking Redirect] Falha ao registrar clique (redirecionamento mantido):",
+          clickErr?.message
+        );
+      }
     }
 
     // Monta URL de destino preservando query params originais, fragmentos (#) e sem sobrescrever existentes

@@ -64,9 +64,12 @@ function hashIp(ipAddress) {
   if (!ipAddress) return null;
   const salt = process.env.IP_SALT;
   if (!salt && process.env.NODE_ENV === "production") {
-    throw new Error("IP_SALT não configurado para ambiente de produção.");
+    console.warn("[Crypto] IP_SALT não configurado em produção; usando fallback.");
   }
-  const effectiveSalt = salt || "pandoratracking_salt_for_ip_hashing_dev!";
+  const effectiveSalt =
+    salt ||
+    process.env.ENCRYPTION_SECRET_KEY ||
+    "pandoratracking_salt_for_ip_hashing_dev!";
   return crypto
     .createHmac("sha256", effectiveSalt)
     .update(String(ipAddress).trim())
