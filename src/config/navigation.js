@@ -12,6 +12,7 @@ import {
   Award,
   Activity,
   FileSpreadsheet,
+  Users,
 } from "lucide-react";
 
 /**
@@ -46,6 +47,12 @@ export const SIDEBAR_GROUPS = [
         href: "/desempenho-campanhas",
         icon: BarChart3,
         description: "ROI, ROAS, CPA e lucro por campanha",
+      },
+      {
+        label: "Visitantes",
+        href: "/visitantes",
+        icon: Users,
+        description: "IP, país, plataforma, clique, comissão e detecção de bot",
       },
       {
         label: "Análise de Plataformas",
@@ -209,6 +216,11 @@ export const ROUTE_META = {
     title: "Relatórios e Exportação",
     group: "Análise e Relatórios",
     breadcrumb: ["TrackFlow", "Análise e Relatórios", "Relatórios"],
+  },
+  "/visitantes": {
+    title: "Visitantes",
+    group: "Análise e Relatórios",
+    breadcrumb: ["TrackFlow", "Análise e Relatórios", "Visitantes"],
   },
 };
 

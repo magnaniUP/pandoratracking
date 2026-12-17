@@ -1191,3 +1191,173 @@ export async function generateReportData({
       throw new Error("Tipo de relatório não suportado.");
   }
 }
+
+/**
+ * 5. Listagem detalhada de Visitantes (IP, País, Plataforma, Clique, Comissão e Bot)
+ * Regra de Bot:
+ * - "Não" se o visitante entrou na página e permaneceu >= 10s (time_on_page >= 10 ou time_10s+)
+ * - "Sim" se o visitante não entrou na página (sem presell_events) ou não atingiu 10s
+ */
+export async function getVisitorsAnalytics({
+  userId,
+  startDate,
+  endDate,
+  campaignId = "",
+  botFilter = "all",
+  page = 1,
+  pageSize = 25,
+} = {}) {
+  if (!userId) throw new Error("userId é obrigatório.");
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safePageSize = Math.min(100, Math.max(1, Number(pageSize) || 25));
+
+  const where = {
+    user_id: userId,
+    clicked_at: { gte: startDate, lte: endDate },
+    ...(campaignId && campaignId !== "TODAS" ? { campaign_id: campaignId } : {}),
+  };
+
+  const clicks = await prisma.click.findMany({
+    where,
+    orderBy: { clicked_at: "desc" },
+    take: 2000,
+    select: {
+      id: true,
+      click_id: true,
+      ip_address: true,
+      country: true,
+      clicked_at: true,
+      utm_source: true,
+      gclid: true,
+      fbclid: true,
+      campaign: {
+        select: {
+          id: true,
+          name: true,
+          traffic_source: true,
+          affiliate_platform: { select: { name: true } },
+        },
+      },
+      presell_events: {
+        select: {
+          event_type: true,
+          time_on_page: true,
+        },
+      },
+      sales: {
+        where: { sale_status: "APPROVED" },
+        select: {
+          commission_amount: true,
+          sale_amount: true,
+          currency: true,
+        },
+      },
+    },
+  });
+
+  const TEN_SECONDS_MILESTONES = new Set([
+    "time_10s",
+    "time_30s",
+    "time_60s",
+    "time_120s",
+  ]);
+
+  let humansCount = 0;
+  let botsCount = 0;
+  let totalCommission = 0;
+  const currencies = new Set();
+
+  const mapped = clicks.map((c) => {
+    const events = c.presell_events || [];
+    const enteredPage = events.length > 0;
+    let maxTime = 0;
+    let hasMilestone10s = false;
+
+    for (const ev of events) {
+      if (typeof ev.time_on_page === "number" && ev.time_on_page > maxTime) {
+        maxTime = ev.time_on_page;
+      }
+      if (TEN_SECONDS_MILESTONES.has(ev.event_type)) {
+        hasMilestone10s = true;
+      }
+    }
+
+    const stayedOver10s = maxTime >= 10 || hasMilestone10s;
+    const isBot = !enteredPage || !stayedOver10s;
+    const botReason = !enteredPage
+      ? "Não entrou na página"
+      : stayedOver10s
+      ? `${Math.max(10, maxTime)}s na página`
+      : `${maxTime}s na página (< 10s)`;
+
+    if (isBot) botsCount += 1;
+    else humansCount += 1;
+
+    let commission = 0;
+    let currency = "BRL";
+    for (const s of c.sales || []) {
+      commission += toDecimalNumber(s.commission_amount ?? s.sale_amount);
+      if (s.currency) {
+        currency = s.currency;
+        currencies.add(s.currency);
+      }
+    }
+    totalCommission += commission;
+
+    const platform =
+      c.campaign?.affiliate_platform?.name ||
+      classifyTrafficSource({
+        gclid: c.gclid,
+        fbclid: c.fbclid,
+        utm_source: c.utm_source,
+        campaignSource: c.campaign?.traffic_source,
+      }) ||
+      "—";
+
+    return {
+      id: c.id,
+      click_id: c.click_id,
+      ip_address: c.ip_address || null,
+      country: c.country || null,
+      platform,
+      campaign_name: c.campaign?.name || "—",
+      clicked_at: c.clicked_at.toISOString(),
+      commission: Number(commission.toFixed(2)),
+      currency,
+      is_bot: isBot,
+      bot_label: isBot ? "Sim" : "Não",
+      bot_reason: botReason,
+    };
+  });
+
+  const filtered = mapped.filter((item) => {
+    if (botFilter === "bot") return item.is_bot;
+    if (botFilter === "human") return !item.is_bot;
+    return true;
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+  const items = filtered.slice(
+    (safePage - 1) * safePageSize,
+    safePage * safePageSize
+  );
+
+  return {
+    items,
+    summary: {
+      total: mapped.length,
+      humans: humansCount,
+      bots: botsCount,
+      totalCommission: Number(totalCommission.toFixed(2)),
+      currency: currencies.size === 1 ? Array.from(currencies)[0] : "BRL",
+    },
+    pagination: {
+      page: safePage,
+      pageSize: safePageSize,
+      total,
+      totalPages,
+    },
+  };
+}
