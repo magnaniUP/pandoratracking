@@ -23,22 +23,65 @@ export const PERIOD_OPTIONS = [
   { id: DASHBOARD_PERIODS.CUSTOM, label: "Personalizado" },
 ];
 
-function startOfDay(date) {
+const DEFAULT_TIMEZONE =
+  (typeof process !== "undefined" && process.env?.APP_TIMEZONE) ||
+  "America/Sao_Paulo";
+
+function getZonedDateParts(date, timeZone = DEFAULT_TIMEZONE) {
   const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+
+  const map = {};
+  for (const part of parts) {
+    if (part.type !== "literal") map[part.type] = part.value;
+  }
+
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    hour: map.hour === "24" ? 0 : Number(map.hour),
+    minute: Number(map.minute),
+    second: Number(map.second),
+  };
 }
 
-function endOfDay(date) {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
+function getTimeZoneOffsetMs(date, timeZone = DEFAULT_TIMEZONE) {
+  const p = getZonedDateParts(date, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const roundedOriginal = Math.floor(new Date(date).getTime() / 1000) * 1000;
+  return asUtc - roundedOriginal;
 }
 
-function addDays(date, days) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+function buildZonedDate(year, month, day, hour, minute, second, ms, timeZone = DEFAULT_TIMEZONE) {
+  const approx = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+  const offset = getTimeZoneOffsetMs(approx, timeZone);
+  return new Date(approx.getTime() - offset);
+}
+
+function startOfDay(date, timeZone = DEFAULT_TIMEZONE) {
+  const { year, month, day } = getZonedDateParts(date, timeZone);
+  return buildZonedDate(year, month, day, 0, 0, 0, 0, timeZone);
+}
+
+function endOfDay(date, timeZone = DEFAULT_TIMEZONE) {
+  const { year, month, day } = getZonedDateParts(date, timeZone);
+  return buildZonedDate(year, month, day, 23, 59, 59, 999, timeZone);
+}
+
+function addDays(date, days, timeZone = DEFAULT_TIMEZONE) {
+  const { year, month, day } = getZonedDateParts(date, timeZone);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days, 12, 0, 0, 0));
+  return startOfDay(shifted, timeZone);
 }
 
 /**
@@ -47,6 +90,7 @@ function addDays(date, days) {
 export function resolvePeriodRange(period, customStart, customEnd, now = new Date()) {
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
+  const nowParts = getZonedDateParts(now);
 
   let startDate = todayStart;
   let endDate = todayEnd;
@@ -59,44 +103,52 @@ export function resolvePeriodRange(period, customStart, customEnd, now = new Dat
       break;
     }
     case DASHBOARD_PERIODS.LAST_7_DAYS: {
-      startDate = startOfDay(addDays(todayStart, -6));
+      startDate = addDays(todayStart, -6);
       endDate = todayEnd;
       break;
     }
     case DASHBOARD_PERIODS.LAST_30_DAYS: {
-      startDate = startOfDay(addDays(todayStart, -29));
+      startDate = addDays(todayStart, -29);
       endDate = todayEnd;
       break;
     }
     case DASHBOARD_PERIODS.THIS_MONTH: {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      startDate = buildZonedDate(nowParts.year, nowParts.month, 1, 0, 0, 0, 0);
       endDate = todayEnd;
       break;
     }
     case DASHBOARD_PERIODS.LAST_MONTH: {
-      startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
-      endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+      const prevMonthRef = new Date(Date.UTC(nowParts.year, nowParts.month - 2, 1, 12, 0, 0));
+      const lastDayPrevMonth = new Date(Date.UTC(nowParts.year, nowParts.month - 1, 0, 12, 0, 0));
+      const startParts = getZonedDateParts(prevMonthRef);
+      const endParts = getZonedDateParts(lastDayPrevMonth);
+      startDate = buildZonedDate(startParts.year, startParts.month, 1, 0, 0, 0, 0);
+      endDate = buildZonedDate(endParts.year, endParts.month, endParts.day, 23, 59, 59, 999);
       break;
     }
     case DASHBOARD_PERIODS.CUSTOM: {
-      const parsedStart = customStart ? new Date(`${customStart}T00:00:00`) : null;
-      const parsedEnd = customEnd ? new Date(`${customEnd}T23:59:59.999`) : null;
+      const startMatch = customStart ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(customStart).trim()) : null;
+      const endMatch = customEnd ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(customEnd).trim()) : null;
 
-      if (
-        parsedStart &&
-        parsedEnd &&
-        !Number.isNaN(parsedStart.getTime()) &&
-        !Number.isNaN(parsedEnd.getTime())
-      ) {
+      if (startMatch && endMatch) {
+        const sY = Number(startMatch[1]);
+        const sM = Number(startMatch[2]);
+        const sD = Number(startMatch[3]);
+        const eY = Number(endMatch[1]);
+        const eM = Number(endMatch[2]);
+        const eD = Number(endMatch[3]);
+        const parsedStart = buildZonedDate(sY, sM, sD, 0, 0, 0, 0);
+        const parsedEnd = buildZonedDate(eY, eM, eD, 23, 59, 59, 999);
+
         if (parsedStart <= parsedEnd) {
           startDate = parsedStart;
           endDate = parsedEnd;
         } else {
-          startDate = startOfDay(parsedEnd);
-          endDate = endOfDay(parsedStart);
+          startDate = buildZonedDate(eY, eM, eD, 0, 0, 0, 0);
+          endDate = buildZonedDate(sY, sM, sD, 23, 59, 59, 999);
         }
       } else {
-        startDate = startOfDay(addDays(todayStart, -6));
+        startDate = addDays(todayStart, -6);
         endDate = todayEnd;
       }
       break;
@@ -127,20 +179,20 @@ export function resolvePeriodRange(period, customStart, customEnd, now = new Dat
  */
 export function buildDailyKeys(startDate, endDate) {
   const keys = [];
-  const cursor = startOfDay(startDate);
+  let cursor = startOfDay(startDate);
   const limit = startOfDay(endDate);
 
   // Limite de segurança de 366 dias para evitar loops excessivos
   let guard = 0;
   while (cursor <= limit && guard < 366) {
-    const year = cursor.getFullYear();
-    const month = String(cursor.getMonth() + 1).padStart(2, "0");
-    const day = String(cursor.getDate()).padStart(2, "0");
+    const { year, month, day } = getZonedDateParts(cursor);
+    const mm = String(month).padStart(2, "0");
+    const dd = String(day).padStart(2, "0");
     keys.push({
-      key: `${year}-${month}-${day}`,
-      label: `${day}/${month}`,
+      key: `${year}-${mm}-${dd}`,
+      label: `${dd}/${mm}`,
     });
-    cursor.setDate(cursor.getDate() + 1);
+    cursor = addDays(cursor, 1);
     guard += 1;
   }
 
@@ -148,11 +200,10 @@ export function buildDailyKeys(startDate, endDate) {
 }
 
 export function toDateKey(dateValue) {
-  const d = new Date(dateValue);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  const { year, month, day } = getZonedDateParts(dateValue);
+  const mm = String(month).padStart(2, "0");
+  const dd = String(day).padStart(2, "0");
+  return `${year}-${mm}-${dd}`;
 }
 
 export const CHART_GRANULARITIES = {
@@ -162,24 +213,22 @@ export const CHART_GRANULARITIES = {
 };
 
 function startOfWeekMonday(date) {
-  const d = startOfDay(date);
-  const day = d.getDay(); // 0 = Dom, 1 = Seg...
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
+  const { year, month, day } = getZonedDateParts(date);
+  const utcMidday = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const dayOfWeek = utcMidday.getUTCDay(); // 0 = Dom, 1 = Seg...
+  const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  return addDays(utcMidday, diff);
 }
 
 export function toBucketKey(dateValue, granularity = CHART_GRANULARITIES.DAILY) {
-  const d = new Date(dateValue);
   if (granularity === CHART_GRANULARITIES.MONTHLY) {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    return `${year}-${month}`;
+    const { year, month } = getZonedDateParts(dateValue);
+    return `${year}-${String(month).padStart(2, "0")}`;
   }
   if (granularity === CHART_GRANULARITIES.WEEKLY) {
-    return toDateKey(startOfWeekMonday(d));
+    return toDateKey(startOfWeekMonday(dateValue));
   }
-  return toDateKey(d);
+  return toDateKey(dateValue);
 }
 
 /**
@@ -192,17 +241,22 @@ export function buildTimeBuckets(
 ) {
   if (granularity === CHART_GRANULARITIES.MONTHLY) {
     const buckets = [];
-    const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-    const limit = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    const s = getZonedDateParts(startDate);
+    const e = getZonedDateParts(endDate);
+    let y = s.year;
+    let m = s.month;
     let guard = 0;
-    while (cursor <= limit && guard < 60) {
-      const year = cursor.getFullYear();
-      const month = String(cursor.getMonth() + 1).padStart(2, "0");
+    while ((y < e.year || (y === e.year && m <= e.month)) && guard < 60) {
+      const mm = String(m).padStart(2, "0");
       buckets.push({
-        key: `${year}-${month}`,
-        label: `${month}/${year}`,
+        key: `${y}-${mm}`,
+        label: `${mm}/${y}`,
       });
-      cursor.setMonth(cursor.getMonth() + 1);
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
       guard += 1;
     }
     return buckets;
@@ -210,18 +264,19 @@ export function buildTimeBuckets(
 
   if (granularity === CHART_GRANULARITIES.WEEKLY) {
     const buckets = [];
-    const cursor = startOfWeekMonday(startDate);
+    let cursor = startOfWeekMonday(startDate);
     const limit = startOfWeekMonday(endDate);
     let guard = 0;
     while (cursor <= limit && guard < 104) {
       const key = toDateKey(cursor);
-      const day = String(cursor.getDate()).padStart(2, "0");
-      const month = String(cursor.getMonth() + 1).padStart(2, "0");
+      const { month, day } = getZonedDateParts(cursor);
+      const dd = String(day).padStart(2, "0");
+      const mm = String(month).padStart(2, "0");
       buckets.push({
         key,
-        label: `Sem ${day}/${month}`,
+        label: `Sem ${dd}/${mm}`,
       });
-      cursor.setDate(cursor.getDate() + 7);
+      cursor = addDays(cursor, 7);
       guard += 1;
     }
     return buckets;

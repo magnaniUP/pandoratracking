@@ -62,6 +62,13 @@ export async function getClickByClickId(click_id, userId) {
   });
 }
 
+function sanitizeField(value, maxLength) {
+  if (value === null || value === undefined) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  return maxLength ? trimmed.slice(0, maxLength) : trimmed;
+}
+
 export async function createClick(data) {
   const {
     user_id,
@@ -97,28 +104,41 @@ export async function createClick(data) {
     ownerId = campaign?.user_id || null;
   }
 
-  return prisma.click.create({
-    data: {
-      user_id: ownerId,
-      campaign_id,
-      tracking_link_id: tracking_link_id || null,
-      click_id: String(click_id).trim(),
-      gclid: gclid ? String(gclid).trim() : null,
-      gbraid: gbraid ? String(gbraid).trim() : null,
-      wbraid: wbraid ? String(wbraid).trim() : null,
-      fbclid: fbclid ? String(fbclid).trim() : null,
-      utm_source: utm_source ? String(utm_source).trim() : null,
-      utm_medium: utm_medium ? String(utm_medium).trim() : null,
-      utm_campaign: utm_campaign ? String(utm_campaign).trim() : null,
-      utm_content: utm_content ? String(utm_content).trim() : null,
-      utm_term: utm_term ? String(utm_term).trim() : null,
-      visitor_id: visitor_id ? String(visitor_id).trim() : null,
-      ip_hash: ip_address ? hashIp(ip_address) : null,
-      user_agent: user_agent ? String(user_agent).substring(0, 1000) : null,
-      referrer: referrer ? String(referrer).substring(0, 1000) : null,
-      country: country ? String(country).trim().slice(0, 100) : null,
-    },
-  });
+  const clickPayload = {
+    user_id: ownerId,
+    campaign_id,
+    tracking_link_id: tracking_link_id || null,
+    click_id: sanitizeField(click_id, 100),
+    gclid: sanitizeField(gclid, 255),
+    gbraid: sanitizeField(gbraid, 255),
+    wbraid: sanitizeField(wbraid, 255),
+    fbclid: sanitizeField(fbclid, 255),
+    utm_source: sanitizeField(utm_source, 100),
+    utm_medium: sanitizeField(utm_medium, 100),
+    utm_campaign: sanitizeField(utm_campaign, 100),
+    utm_content: sanitizeField(utm_content, 100),
+    utm_term: sanitizeField(utm_term, 100),
+    visitor_id: sanitizeField(visitor_id, 100),
+    ip_hash: ip_address ? sanitizeField(hashIp(ip_address), 128) : null,
+    user_agent: sanitizeField(user_agent, 1000),
+    referrer: sanitizeField(referrer, 1000),
+    country: sanitizeField(country, 100),
+  };
+
+  try {
+    return await prisma.click.create({ data: clickPayload });
+  } catch (err) {
+    // Fallback caso a migration da coluna opcional `country` ainda não tenha sido aplicada no banco
+    const msg = String(err?.message || "");
+    if (
+      clickPayload.country !== null &&
+      (err?.code === "P2022" || msg.toLowerCase().includes("country"))
+    ) {
+      const { country: _omitted, ...fallbackPayload } = clickPayload;
+      return prisma.click.create({ data: fallbackPayload });
+    }
+    throw err;
+  }
 }
 
 export async function getClicksCount({ userId, campaign_id, start_date, end_date } = {}) {

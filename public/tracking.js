@@ -127,7 +127,7 @@
 
     if (useBeacon && navigator.sendBeacon) {
       try {
-        var blob = new Blob([payload], { type: "application/json" });
+        var blob = new Blob([payload], { type: "text/plain" });
         if (navigator.sendBeacon(endpoint, blob)) return;
       } catch (e) {
         // fallback fetch
@@ -188,13 +188,32 @@
     return (
       lower.indexOf("checkout") !== -1 ||
       lower.indexOf("pay.") !== -1 ||
+      lower.indexOf("payt") !== -1 ||
       lower.indexOf("clickbank") !== -1 ||
       lower.indexOf("buygoods") !== -1 ||
       lower.indexOf("digistore24") !== -1 ||
       lower.indexOf("maxweb") !== -1 ||
       lower.indexOf("hotmart") !== -1 ||
       lower.indexOf("kiwify") !== -1 ||
-      lower.indexOf("order") !== -1
+      lower.indexOf("monetizze") !== -1 ||
+      lower.indexOf("braip") !== -1 ||
+      lower.indexOf("eduzz") !== -1 ||
+      lower.indexOf("ticto") !== -1 ||
+      lower.indexOf("perfectpay") !== -1 ||
+      lower.indexOf("kirvano") !== -1 ||
+      lower.indexOf("cakto") !== -1 ||
+      lower.indexOf("cartpanda") !== -1 ||
+      lower.indexOf("yampi") !== -1 ||
+      lower.indexOf("greenn") !== -1 ||
+      lower.indexOf("herospark") !== -1 ||
+      lower.indexOf("hub.la") !== -1 ||
+      lower.indexOf("b4you") !== -1 ||
+      lower.indexOf("order") !== -1 ||
+      lower.indexOf("/r/") !== -1 ||
+      lower.indexOf("/t/") !== -1 ||
+      lower.indexOf("subid=") !== -1 ||
+      lower.indexOf("aff_sub=") !== -1 ||
+      lower.indexOf("click_id=") !== -1
     );
   }
 

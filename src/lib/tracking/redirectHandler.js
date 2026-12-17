@@ -20,8 +20,12 @@ function isPrefetchRequest(request) {
   const purpose = (
     request.headers.get("purpose") ||
     request.headers.get("sec-purpose") ||
+    request.headers.get("x-purpose") ||
     ""
   ).toLowerCase();
+  if (!purpose) return false;
+  // Prerender pode ser ativado quando o usuário clica sem disparar nova requisição HTTP
+  if (purpose.includes("prerender")) return false;
   return purpose.includes("prefetch") || purpose.includes("preview");
 }
 
