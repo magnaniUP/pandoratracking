@@ -127,6 +127,7 @@ function computeFinalTrackingUrl({
       utmCampaign,
       utmContent,
       utmTerm,
+      trackingCode,
     });
   }
 
@@ -135,6 +136,11 @@ function computeFinalTrackingUrl({
     trackingCode,
     campaignDestinationUrl,
     fallbackUrl: originalUrl,
+    utmSource,
+    utmMedium,
+    utmCampaign,
+    utmContent,
+    utmTerm,
     appOrigin,
   });
 }
@@ -146,7 +152,7 @@ export async function createTrackingLink({
   domainId,
   originalUrl,
   trafficSource,
-  generationMode = "TRACKABLE",
+  generationMode = "PARAMETERS",
   subidParam = "subid",
   utmSource,
   utmMedium,

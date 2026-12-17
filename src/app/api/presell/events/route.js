@@ -13,9 +13,26 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
+function resolveCountryName(request) {
+  const code = (
+    request.headers.get("x-vercel-ip-country") ||
+    request.headers.get("cf-ipcountry") ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+  if (!code || code === "XX" || code === "T1") return null;
+  try {
+    const regionNames = new Intl.DisplayNames(["pt-BR"], { type: "region" });
+    return regionNames.of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
 /**
  * Endpoint público de ingestão de eventos de Presell.
- * Recebe eventos do script public/tracking.js sem armazenar IP puro.
+ * Recebe eventos do script public/tracking.js capturando IP e telemetria sem redirecionar o domínio.
  */
 export async function POST(request) {
   try {
@@ -29,6 +46,14 @@ export async function POST(request) {
       );
     }
 
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const ipAddress = forwardedFor
+      ? forwardedFor.split(",")[0].trim()
+      : request.headers.get("x-real-ip") || null;
+    const userAgent = request.headers.get("user-agent") || null;
+    const headerReferrer = request.headers.get("referer") || null;
+    const country = resolveCountryName(request);
+
     const result = await recordPresellEvent({
       campaignId: body?.campaign_id,
       clickId: body?.click_id,
@@ -38,6 +63,10 @@ export async function POST(request) {
       timeOnPage: body?.time_on_page,
       scrollPercentage: body?.scroll_percentage,
       eventData: body?.event_data,
+      ipAddress,
+      userAgent,
+      headerReferrer,
+      country,
     });
 
     return NextResponse.json(

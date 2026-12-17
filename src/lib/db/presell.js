@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import { createClick } from "@/lib/db/clicks";
+import { generateClickId } from "@/lib/tracking/validators";
 
 export const ALLOWED_PRESELL_EVENTS = new Set([
   "page_view",
@@ -37,6 +39,10 @@ export async function recordPresellEvent({
   timeOnPage,
   scrollPercentage,
   eventData,
+  ipAddress,
+  userAgent,
+  headerReferrer,
+  country,
 }) {
   if (!campaignId || !ALLOWED_PRESELL_EVENTS.has(eventType)) {
     const err = new Error("Dados de evento inválidos.");
@@ -88,6 +94,56 @@ export async function recordPresellEvent({
       linkedClickId = clickRecord.click_id;
     } else {
       extraPayload.raw_click_id = trimmedClick;
+    }
+  }
+
+  // Quando o visitante acessa diretamente a presell (sem passar por /r/[code]),
+  // registra o clique no evento page_view capturando IP, país e parâmetros da URL.
+  if (eventType === "page_view" && !linkedClickId) {
+    try {
+      let trackingLinkId = null;
+      const ptCode =
+        extraPayload.pt_code && String(extraPayload.pt_code).trim()
+          ? String(extraPayload.pt_code).trim().slice(0, 100)
+          : null;
+
+      if (ptCode) {
+        const linkRecord = await prisma.trackingLink.findUnique({
+          where: { tracking_code: ptCode },
+          select: { id: true, campaign_id: true, status: true },
+        });
+        if (linkRecord && linkRecord.campaign_id === campaign.id) {
+          trackingLinkId = linkRecord.id;
+        }
+      }
+
+      const generatedClickId = generateClickId();
+      await createClick({
+        user_id: campaign.user_id,
+        campaign_id: campaign.id,
+        tracking_link_id: trackingLinkId,
+        click_id: generatedClickId,
+        gclid: extraPayload.gclid || null,
+        gbraid: extraPayload.gbraid || null,
+        wbraid: extraPayload.wbraid || null,
+        fbclid: extraPayload.fbclid || null,
+        utm_source: extraPayload.utm_source || null,
+        utm_medium: extraPayload.utm_medium || null,
+        utm_campaign: extraPayload.utm_campaign || null,
+        utm_content: extraPayload.utm_content || null,
+        utm_term: extraPayload.utm_term || null,
+        visitor_id: visitorId || null,
+        ip_address: ipAddress || null,
+        user_agent: userAgent || null,
+        referrer: extraPayload.referrer || headerReferrer || null,
+        country: country || null,
+      });
+      linkedClickId = generatedClickId;
+    } catch (clickErr) {
+      console.error(
+        "[Presell Event] Falha ao registrar clique direto:",
+        clickErr?.message
+      );
     }
   }
 

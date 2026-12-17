@@ -883,6 +883,8 @@ export async function generateReportData({
         "Data/Hora",
         "Click ID",
         "Visitor ID",
+        "IP do Visitante",
+        "País",
         "Campanha",
         "Origem de Tráfego",
         "GCLID",
@@ -894,6 +896,8 @@ export async function generateReportData({
         formatBrDateTime(c.clicked_at),
         c.click_id,
         c.visitor_id || "",
+        c.ip_address || "",
+        c.country || "",
         c.campaign?.name || "",
         classifyTrafficSource({
           gclid: c.gclid,

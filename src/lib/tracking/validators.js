@@ -92,7 +92,7 @@ export function generateClickId() {
  */
 export function buildParameterizedUrl(
   originalUrl,
-  { utmSource, utmMedium, utmCampaign, utmContent, utmTerm } = {}
+  { utmSource, utmMedium, utmCampaign, utmContent, utmTerm, trackingCode } = {}
 ) {
   let parsed;
   try {
@@ -107,6 +107,7 @@ export function buildParameterizedUrl(
     ["utm_campaign", utmCampaign],
     ["utm_content", utmContent],
     ["utm_term", utmTerm],
+    ["pt_code", trackingCode],
   ];
 
   for (const [key, val] of entries) {
@@ -121,18 +122,37 @@ export function buildParameterizedUrl(
 
 /**
  * Modo B — Link rastreável:
- * Monta a URL rastreável (/r/[codigo]) utilizando o domínio selecionado ou,
- * por padrão, o mesmo domínio da URL de destino da campanha.
+ * Usa domínio personalizado se selecionado; caso contrário, preserva o domínio
+ * original da presell adicionando os parâmetros de rastreamento (pt_code + UTMs).
  */
 export function buildTrackingUrl({
   domainName,
   trackingCode,
+  campaignDestinationUrl,
+  fallbackUrl,
+  utmSource,
+  utmMedium,
+  utmCampaign,
+  utmContent,
+  utmTerm,
   appOrigin,
 }) {
   if (domainName) {
     const isLocal = domainName.startsWith("localhost");
     const protocol = isLocal ? "http" : "https";
     return `${protocol}://${domainName}/r/${trackingCode}`;
+  }
+
+  const presellUrl = fallbackUrl || campaignDestinationUrl;
+  if (presellUrl) {
+    return buildParameterizedUrl(presellUrl, {
+      utmSource,
+      utmMedium,
+      utmCampaign,
+      utmContent,
+      utmTerm,
+      trackingCode,
+    });
   }
 
   const base = resolveAppBaseUrl(appOrigin);

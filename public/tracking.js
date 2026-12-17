@@ -75,6 +75,27 @@
     }
   }
 
+  function getAttributionFromPage() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      return {
+        pt_code: params.get("pt_code") || null,
+        utm_source: params.get("utm_source") || null,
+        utm_medium: params.get("utm_medium") || null,
+        utm_campaign: params.get("utm_campaign") || null,
+        utm_content: params.get("utm_content") || null,
+        utm_term: params.get("utm_term") || null,
+        gclid: params.get("gclid") || null,
+        gbraid: params.get("gbraid") || null,
+        wbraid: params.get("wbraid") || null,
+        fbclid: params.get("fbclid") || null,
+        referrer: document.referrer || null,
+      };
+    } catch (e) {
+      return {};
+    }
+  }
+
   var visitId = randomId("vst");
   var clickId = getClickIdFromUrl();
   var visitorId = getOrCreateVisitorId();
@@ -241,7 +262,9 @@
     lastTickAt = Date.now();
 
     maxScroll = computeScrollPercentage();
-    sendOnce("page_view", { url: window.location.pathname }, false);
+    var pageAttribution = getAttributionFromPage();
+    pageAttribution.url = window.location.pathname;
+    sendOnce("page_view", pageAttribution, false);
     checkScrollMilestones();
 
     window.setInterval(function () {

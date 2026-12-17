@@ -126,6 +126,7 @@ model Click {
   utm_content      String?   @db.VarChar(100)
   utm_term         String?   @db.VarChar(100)
   visitor_id       String?   @db.VarChar(100)
+  ip_address       String?   @db.VarChar(45)
   ip_hash          String?   @db.VarChar(128) // Hash anônimo (SHA-256 + salt) — LGPD/GDPR
   user_agent       String?   @db.Text
   referrer         String?   @db.Text

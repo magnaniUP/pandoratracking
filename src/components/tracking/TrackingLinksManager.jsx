@@ -41,7 +41,7 @@ const EMPTY_FORM = {
   domain_id: "",
   original_url: "",
   traffic_source: "Google Ads",
-  generation_mode: "TRACKABLE",
+  generation_mode: "PARAMETERS",
   subid_param: "subid",
   utm_source: "",
   utm_medium: "",
@@ -63,44 +63,40 @@ function slugifyTerm(value) {
 
 function buildClientPreviewUrl(form, campaigns, domains) {
   const mode = form.generation_mode;
-  if (mode === "PARAMETERS") {
-    if (!form.original_url.trim()) {
-      return "Informe a URL de destino para visualizar o link com parâmetros...";
-    }
-    try {
-      const parsed = new URL(form.original_url.trim());
-      const entries = [
-        ["utm_source", form.utm_source],
-        ["utm_medium", form.utm_medium],
-        ["utm_campaign", form.utm_campaign],
-        ["utm_content", form.utm_content],
-        ["utm_term", form.utm_term],
-      ];
-      for (const [k, v] of entries) {
-        if (v && v.trim() && !parsed.searchParams.has(k)) {
-          parsed.searchParams.set(k, v.trim());
-        }
-      }
-      return parsed.toString();
-    } catch {
-      return "URL de destino inválida (use http:// ou https://)";
-    }
-  }
-
-  // Modo B — Link rastreável (/r/[codigo])
   const selectedDomain = domains.find((d) => d.id === form.domain_id);
-  if (selectedDomain) {
+
+  if (mode === "TRACKABLE" && selectedDomain) {
     const protocol = selectedDomain.domain_name.startsWith("localhost")
       ? "http"
       : "https";
     return `${protocol}://${selectedDomain.domain_name}/r/CODIGO`;
   }
 
-  const appBase =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : process.env.NEXT_PUBLIC_APP_URL || "https://pandoratracking.vercel.app";
-  return `${appBase.replace(/\/+$/, "")}/r/CODIGO`;
+  const selectedCamp = campaigns.find((c) => c.id === form.campaign_id);
+  const targetUrl = (form.original_url || selectedCamp?.destination_url || "").trim();
+  if (!targetUrl) {
+    return "Informe a URL da presell (ex: https://minhapressel.com.br) para visualizar o link...";
+  }
+
+  try {
+    const parsed = new URL(targetUrl);
+    const entries = [
+      ["utm_source", form.utm_source],
+      ["utm_medium", form.utm_medium],
+      ["utm_campaign", form.utm_campaign],
+      ["utm_content", form.utm_content],
+      ["utm_term", form.utm_term],
+      ["pt_code", "CODIGO"],
+    ];
+    for (const [k, v] of entries) {
+      if (v && v.trim() && !parsed.searchParams.has(k)) {
+        parsed.searchParams.set(k, v.trim());
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return "URL de destino inválida (use http:// ou https://)";
+  }
 }
 
 function formatDate(iso) {

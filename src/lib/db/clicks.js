@@ -119,6 +119,7 @@ export async function createClick(data) {
     utm_content: sanitizeField(utm_content, 100),
     utm_term: sanitizeField(utm_term, 100),
     visitor_id: sanitizeField(visitor_id, 100),
+    ip_address: sanitizeField(ip_address, 45),
     ip_hash: ip_address ? sanitizeField(hashIp(ip_address), 128) : null,
     user_agent: sanitizeField(user_agent, 1000),
     referrer: sanitizeField(referrer, 1000),
@@ -128,13 +129,16 @@ export async function createClick(data) {
   try {
     return await prisma.click.create({ data: clickPayload });
   } catch (err) {
-    // Fallback caso a migration da coluna opcional `country` ainda não tenha sido aplicada no banco
-    const msg = String(err?.message || "");
-    if (
-      clickPayload.country !== null &&
-      (err?.code === "P2022" || msg.toLowerCase().includes("country"))
-    ) {
-      const { country: _omitted, ...fallbackPayload } = clickPayload;
+    // Fallback caso colunas opcionais (country / ip_address) ainda não tenham sido migradas no banco
+    const msg = String(err?.message || "").toLowerCase();
+    if (err?.code === "P2022" || msg.includes("country") || msg.includes("ip_address")) {
+      const fallbackPayload = { ...clickPayload };
+      if (msg.includes("country") || err?.code === "P2022") {
+        delete fallbackPayload.country;
+      }
+      if (msg.includes("ip_address") || err?.code === "P2022") {
+        delete fallbackPayload.ip_address;
+      }
       return prisma.click.create({ data: fallbackPayload });
     }
     throw err;
