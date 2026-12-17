@@ -280,6 +280,19 @@ export default function RastreamentoPresellPage() {
 
   const metrics = stats?.metrics;
   const lastActivity = stats?.lastActivity;
+  const campaignStatusMap = useMemo(() => {
+    const map = new Map();
+    for (const item of stats?.campaignStatuses || []) {
+      map.set(item.campaignId, item);
+    }
+    return map;
+  }, [stats?.campaignStatuses]);
+
+  const selectedInstallStatus = installCampaignId
+    ? campaignStatusMap.get(installCampaignId) || null
+    : lastActivity;
+  const selectedInstallCampaignName =
+    campaigns.find((c) => c.id === installCampaignId)?.name || "Campanha selecionada";
 
   return (
     <AppLayout title="Presell Tracking">
@@ -697,44 +710,44 @@ export default function RastreamentoPresellPage() {
                       Status do script
                     </h3>
                     <p className="text-xs text-[#8EA4C7] mt-0.5">
-                      Verifique se a presell está enviando eventos ao banco.
+                      Status da campanha selecionada ao lado.
                     </p>
                   </div>
                   <Badge
-                    variant={lastActivity ? "success" : "warning"}
+                    variant={selectedInstallStatus ? "success" : "warning"}
                     dot
                     size="sm"
                   >
-                    {lastActivity ? "Recebendo eventos" : "Aguardando eventos"}
+                    {selectedInstallStatus ? "Recebendo eventos" : "Aguardando eventos"}
                   </Badge>
                 </div>
 
-                {lastActivity ? (
+                {selectedInstallStatus ? (
                   <div className="space-y-3 text-xs">
                     <div className="p-3.5 rounded-xl bg-[#F4F7FC] border border-[#E4ECF6]">
                       <span className="text-[#8EA4C7] block">
                         Último evento registrado
                       </span>
                       <strong className="text-sm text-[#162846] font-mono">
-                        {lastActivity.eventType}
+                        {selectedInstallStatus.eventType}
                       </strong>
                     </div>
                     <div className="p-3.5 rounded-xl bg-[#F4F7FC] border border-[#E4ECF6]">
                       <span className="text-[#8EA4C7] block">Campanha</span>
                       <strong className="text-[#162846]">
-                        {lastActivity.campaignName}
+                        {selectedInstallStatus.campaignName || selectedInstallCampaignName}
                       </strong>
                     </div>
                     <div className="p-3.5 rounded-xl bg-[#F4F7FC] border border-[#E4ECF6]">
                       <span className="text-[#8EA4C7] block">Data e horário</span>
                       <strong className="text-[#162846]">
-                        {formatDateTime(lastActivity.createdAt)}
+                        {formatDateTime(selectedInstallStatus.createdAt)}
                       </strong>
                     </div>
                   </div>
                 ) : (
                   <div className="p-5 rounded-xl bg-[#F8FAFD] border border-dashed border-[#E4ECF6] text-center text-xs text-[#8EA4C7]">
-                    Nenhum evento recebido ainda. Instale o script na sua presell, acesse a página e clique em <strong>Verificar agora</strong>.
+                    Nenhum evento recebido para <strong>{selectedInstallCampaignName}</strong> ainda. Instale o script na presell dessa campanha, acesse a página e clique em <strong>Verificar agora</strong>.
                   </div>
                 )}
 
@@ -748,6 +761,50 @@ export default function RastreamentoPresellPage() {
                 >
                   Verificar agora
                 </Button>
+
+                {campaigns.length > 0 && (
+                  <div className="pt-3 border-t border-[#E4ECF6] space-y-2">
+                    <p className="text-xs font-bold text-[#162846]">
+                      Status em todas as campanhas ({campaigns.length})
+                    </p>
+                    <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                      {campaigns.map((camp) => {
+                        const statusItem = campaignStatusMap.get(camp.id);
+                        const isSelected = camp.id === installCampaignId;
+                        return (
+                          <button
+                            key={camp.id}
+                            type="button"
+                            onClick={() => handleInstallCampaignChange(camp.id)}
+                            className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                              isSelected
+                                ? "bg-[#EDF4FE] border-[#3A76F0]/40"
+                                : "bg-[#F8FAFD] border-[#E4ECF6] hover:bg-[#F4F7FC]"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#162846] truncate">
+                                {camp.name}
+                              </p>
+                              <p className="text-[11px] text-[#8EA4C7] truncate">
+                                {statusItem
+                                  ? `${statusItem.eventType} • ${formatDateTime(statusItem.createdAt)}`
+                                  : "Sem eventos registrados"}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={statusItem ? "success" : "warning"}
+                              dot
+                              size="sm"
+                            >
+                              {statusItem ? "Ativo" : "Aguardando"}
+                            </Badge>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

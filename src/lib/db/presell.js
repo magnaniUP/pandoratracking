@@ -160,7 +160,7 @@ export async function getPresellStats({
       : {}),
   };
 
-  const [events, latestEvent] = await Promise.all([
+  const [events, latestEvent, latestPerCampaign] = await Promise.all([
     prisma.presellEvent.findMany({
       where,
       orderBy: { created_at: "desc" },
@@ -190,6 +190,17 @@ export async function getPresellStats({
       orderBy: { created_at: "desc" },
       select: {
         id: true,
+        event_type: true,
+        created_at: true,
+        campaign: { select: { name: true } },
+      },
+    }),
+    prisma.presellEvent.findMany({
+      where: { user_id: userId },
+      distinct: ["campaign_id"],
+      orderBy: { created_at: "desc" },
+      select: {
+        campaign_id: true,
         event_type: true,
         created_at: true,
         campaign: { select: { name: true } },
@@ -330,5 +341,11 @@ export async function getPresellStats({
           createdAt: latestEvent.created_at.toISOString(),
         }
       : null,
+    campaignStatuses: latestPerCampaign.map((ev) => ({
+      campaignId: ev.campaign_id,
+      campaignName: ev.campaign?.name || "—",
+      eventType: ev.event_type,
+      createdAt: ev.created_at.toISOString(),
+    })),
   };
 }
