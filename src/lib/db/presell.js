@@ -8,10 +8,13 @@ export const ALLOWED_PRESELL_EVENTS = new Set([
   "time_30s",
   "time_60s",
   "time_120s",
+  "scroll_start",
+  "scroll_10",
   "scroll_25",
   "scroll_50",
   "scroll_75",
   "scroll_90",
+  "scroll_100",
   "cta_click",
   "page_exit",
 ]);
@@ -94,6 +97,22 @@ export async function recordPresellEvent({
       linkedClickId = clickRecord.click_id;
     } else {
       extraPayload.raw_click_id = trimmedClick;
+    }
+  }
+
+  // Para visitas diretas sem click_id na URL, reutiliza o click_id gerado no page_view da mesma visit_id
+  if (!linkedClickId && visitId && eventType !== "page_view") {
+    const priorEvent = await prisma.presellEvent.findFirst({
+      where: {
+        campaign_id: campaign.id,
+        visit_id: String(visitId).slice(0, 100),
+        click_id: { not: null },
+      },
+      orderBy: { created_at: "asc" },
+      select: { click_id: true },
+    });
+    if (priorEvent?.click_id) {
+      linkedClickId = priorEvent.click_id;
     }
   }
 

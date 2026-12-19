@@ -113,7 +113,7 @@ export default function VisitantesPage() {
               Visitantes
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B] mt-1 font-medium">
-              Acompanhe IP, país, plataforma, clique, comissão e detecção automática de bots (permanência &gt; 10s na página).
+              Acompanhe IP, país, plataforma, clique, comissão, porcentagem da página visitada e detecção automática de bots (rolagem &gt; 0% na página).
             </p>
           </div>
 
@@ -172,7 +172,7 @@ export default function VisitantesPage() {
             icon={Users}
           />
           <MetricCard
-            title="Visitantes Reais (> 10s)"
+            title="Visitantes Reais (> 0% scroll)"
             value={loading ? "—" : formatNumber(summary.humans)}
             icon={ShieldCheck}
           />
@@ -214,6 +214,7 @@ export default function VisitantesPage() {
                     <th className="py-3.5 px-3">Plataforma</th>
                     <th className="py-3.5 px-3">Clique</th>
                     <th className="py-3.5 px-3 text-right">Comissão</th>
+                    <th className="py-3.5 px-3 text-center">Página Visitada</th>
                     <th className="py-3.5 px-4 text-center">Bot</th>
                   </tr>
                 </thead>
@@ -245,6 +246,34 @@ export default function VisitantesPage() {
                         {row.commission > 0
                           ? formatCurrency(row.commission, row.currency)
                           : "—"}
+                      </td>
+                      <td className="py-3.5 px-3 text-center">
+                        <div className="inline-flex flex-col items-center gap-1 min-w-[68px]">
+                          <span
+                            className={`text-xs font-bold ${
+                              (row.scroll_percentage ?? 0) > 0
+                                ? "text-[#123B70]"
+                                : "text-[#94A3B8]"
+                            }`}
+                          >
+                            {row.scroll_percentage ?? 0}%
+                          </span>
+                          <div className="w-14 h-1.5 rounded-full bg-[#EEF3FA] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                (row.scroll_percentage ?? 0) > 0
+                                  ? "bg-[#2563EB]"
+                                  : "bg-[#CBD5E1]"
+                              }`}
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(0, row.scroll_percentage ?? 0)
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <div className="inline-flex flex-col items-center gap-0.5">

@@ -118,16 +118,18 @@
     var doc = document.documentElement;
     var body = document.body;
     var scrollTop = window.pageYOffset || doc.scrollTop || (body ? body.scrollTop : 0) || 0;
+    if (scrollTop <= 0) return 0;
     var scrollHeight = Math.max(
       doc.scrollHeight || 0,
       body ? body.scrollHeight : 0
     );
     var clientHeight = window.innerHeight || doc.clientHeight || 0;
-    if (scrollHeight <= clientHeight) return 100;
-    var pct = ((scrollTop + clientHeight) / scrollHeight) * 100;
+    var scrollableHeight = scrollHeight - clientHeight;
+    if (scrollableHeight <= 0) return 0;
+    var pct = (scrollTop / scrollableHeight) * 100;
     if (pct > 100) pct = 100;
     if (pct < 0) pct = 0;
-    return Math.round(pct);
+    return Math.max(1, Math.round(pct));
   }
 
   function sendPayload(eventType, extraData, useBeacon) {
@@ -191,10 +193,13 @@
     var current = computeScrollPercentage();
     if (current > maxScroll) maxScroll = current;
     var thresholds = [
+      [1, "scroll_start"],
+      [10, "scroll_10"],
       [25, "scroll_25"],
       [50, "scroll_50"],
       [75, "scroll_75"],
       [90, "scroll_90"],
+      [100, "scroll_100"],
     ];
     for (var i = 0; i < thresholds.length; i++) {
       if (maxScroll >= thresholds[i][0]) {

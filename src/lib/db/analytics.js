@@ -1193,10 +1193,10 @@ export async function generateReportData({
 }
 
 /**
- * 5. Listagem detalhada de Visitantes (IP, País, Plataforma, Clique, Comissão e Bot)
+ * 5. Listagem detalhada de Visitantes (IP, País, Plataforma, Clique, Comissão, Página Visitada e Bot)
  * Regra de Bot:
- * - "Não" se o visitante entrou na página e permaneceu >= 10s (time_on_page >= 10 ou time_10s+)
- * - "Sim" se o visitante não entrou na página (sem presell_events) ou não atingiu 10s
+ * - "Não" se o visitante entrou na página e rolou a página (scroll_percentage > 0%)
+ * - "Sim" se o visitante não entrou na página (sem presell_events) ou não rolou a página (0%)
  */
 export async function getVisitorsAnalytics({
   userId,
@@ -1243,6 +1243,7 @@ export async function getVisitorsAnalytics({
         select: {
           event_type: true,
           time_on_page: true,
+          scroll_percentage: true,
         },
       },
       sales: {
@@ -1256,13 +1257,6 @@ export async function getVisitorsAnalytics({
     },
   });
 
-  const TEN_SECONDS_MILESTONES = new Set([
-    "time_10s",
-    "time_30s",
-    "time_60s",
-    "time_120s",
-  ]);
-
   let humansCount = 0;
   let botsCount = 0;
   let totalCommission = 0;
@@ -1272,24 +1266,29 @@ export async function getVisitorsAnalytics({
     const events = c.presell_events || [];
     const enteredPage = events.length > 0;
     let maxTime = 0;
-    let hasMilestone10s = false;
+    let maxScroll = 0;
 
     for (const ev of events) {
       if (typeof ev.time_on_page === "number" && ev.time_on_page > maxTime) {
         maxTime = ev.time_on_page;
       }
-      if (TEN_SECONDS_MILESTONES.has(ev.event_type)) {
-        hasMilestone10s = true;
+      if (
+        typeof ev.scroll_percentage === "number" &&
+        ev.scroll_percentage > maxScroll
+      ) {
+        maxScroll = ev.scroll_percentage;
       }
     }
 
-    const stayedOver10s = maxTime >= 10 || hasMilestone10s;
-    const isBot = !enteredPage || !stayedOver10s;
+    const scrolledPage = enteredPage && maxScroll > 0;
+    const isBot = !enteredPage || !scrolledPage;
     const botReason = !enteredPage
       ? "Não entrou na página"
-      : stayedOver10s
-      ? `${Math.max(10, maxTime)}s na página`
-      : `${maxTime}s na página (< 10s)`;
+      : scrolledPage
+      ? maxTime > 0
+        ? `${maxTime}s na página`
+        : "Rolagem detectada"
+      : "Sem rolagem (0%)";
 
     if (isBot) botsCount += 1;
     else humansCount += 1;
@@ -1325,6 +1324,7 @@ export async function getVisitorsAnalytics({
       clicked_at: c.clicked_at.toISOString(),
       commission: Number(commission.toFixed(2)),
       currency,
+      scroll_percentage: enteredPage ? maxScroll : 0,
       is_bot: isBot,
       bot_label: isBot ? "Sim" : "Não",
       bot_reason: botReason,
