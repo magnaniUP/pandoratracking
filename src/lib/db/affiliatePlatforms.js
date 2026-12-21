@@ -90,8 +90,8 @@ export const DEFAULT_AFFILIATE_PLATFORMS = [
     name: "EZZAF",
     slug: "ezzaf",
     description:
-      "Postback S2S via GET/POST com macros {sub1}, {lead_id}, {payout}, {currency} e {status}.",
-    adapter_verified: false,
+      "Postback S2S via GET/POST com macros {click_id}, {order_id}, {publisher_order_id}, {extra_id_1}, {extra_id_2} e {payout}.",
+    adapter_verified: true,
     supported_methods: "GET,POST",
   },
   {

@@ -29,15 +29,8 @@ export function getPlatformMacroTemplate(
       return `&${cParam}={utm_content}&lead_guid={lead_guid}&status_lead={status_lead}&money={money}&cy={currency}&utm_source={utm_source}&utm_medium={utm_medium}&utm_campaign={utm_campaign}&utm_term={utm_term}`;
     case "cpaget":
       return `&${cParam}={sub1}&convid={convid}&status={status}&money={money}&currency={currency}&offer={offer}&date={date}`;
-    case "ezzaf": {
-      const m = customMapping && typeof customMapping === "object" ? customMapping : {};
-      const cid = m.click_id || "sub1";
-      const tx = m.transaction_id || "lead_id";
-      const amt = m.sale_amount || "payout";
-      const curr = m.currency || "currency";
-      const st = m.sale_status || "status";
-      return `&${cParam}={${cid}}&${tx}={${tx}}&${amt}={${amt}}&${curr}={${curr}}&${st}={${st}}`;
-    }
+    case "ezzaf":
+      return `&${cParam}={click_id}&order_id={order_id}&payout={payout}&extra_id_1={extra_id_1}&extra_id_2={extra_id_2}&status=approve`;
     case "custom":
     default: {
       const m = customMapping && typeof customMapping === "object" ? customMapping : {};
