@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 
 /**
- * Catálogo oficial das 10 plataformas + Postback personalizado (slugs exatos da Etapa 06).
+ * Catálogo oficial das plataformas de afiliados + Postback personalizado.
  * adapter_verified = true indica que o formato de parâmetros/autenticação foi validado em documentação oficial.
  * adapter_verified = false indica que requer conferência manual dos macros no painel da rede.
  */
@@ -87,6 +87,14 @@ export const DEFAULT_AFFILIATE_PLATFORMS = [
     supported_methods: "GET,POST",
   },
   {
+    name: "EZZAF",
+    slug: "ezzaf",
+    description:
+      "Postback S2S via GET/POST com macros {sub1}, {lead_id}, {payout}, {currency} e {status}.",
+    adapter_verified: false,
+    supported_methods: "GET,POST",
+  },
+  {
     name: "Postback personalizado",
     slug: "custom",
     description:
@@ -111,7 +119,7 @@ export async function getAffiliatePlatformBySlug(slug) {
 }
 
 /**
- * Popula todas as 11 plataformas de forma idempotente.
+ * Popula todas as plataformas padrão de forma idempotente.
  * Atualiza slugs antigos (terraleads -> terra-leads, drcash -> dr-cash) sem quebrar FKs existentes.
  */
 export async function seedDefaultAffiliatePlatforms() {

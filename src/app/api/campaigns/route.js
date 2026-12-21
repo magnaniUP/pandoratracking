@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { createCampaign, getCampaigns } from "@/lib/db/campaigns";
 import {
+  DEFAULT_AFFILIATE_PLATFORMS,
   getAffiliatePlatforms,
   seedDefaultAffiliatePlatforms,
 } from "@/lib/db/affiliatePlatforms";
@@ -41,7 +42,10 @@ export async function GET(request) {
     ]);
 
     let affiliatePlatforms = initialPlatforms;
-    if (!affiliatePlatforms || affiliatePlatforms.length === 0) {
+    if (
+      !affiliatePlatforms ||
+      affiliatePlatforms.length < DEFAULT_AFFILIATE_PLATFORMS.length
+    ) {
       affiliatePlatforms = await seedDefaultAffiliatePlatforms();
     }
 

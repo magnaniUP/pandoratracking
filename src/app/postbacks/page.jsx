@@ -161,7 +161,7 @@ export default function PostbacksPage() {
     const defaultClickParam =
       plat?.slug === "digistore24"
         ? "custom"
-        : plat?.slug === "dr-cash"
+        : plat?.slug === "dr-cash" || plat?.slug === "ezzaf"
         ? "sub1"
         : plat?.slug === "terra-leads"
         ? "sub_id_1"

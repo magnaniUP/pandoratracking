@@ -34,7 +34,7 @@ export async function GET(request) {
 
     const { startDate, endDate } = resolvePeriodRange(period);
 
-    // Garante idempotentemente que todas as 11 plataformas estejam cadastradas
+    // Garante idempotentemente que todas as plataformas padrão estejam cadastradas
     const platforms = await seedDefaultAffiliatePlatforms();
 
     const [overview, campaignsResult] = await Promise.all([
