@@ -488,58 +488,55 @@ Retorne JSON exatamente neste formato:
       timeoutMs: 55000,
     });
 
-    const [product, promotion, benefits, descriptions, sitelinks] =
-      await Promise.all([
-        repairInvalidItems({
-          section: "product",
-          items: Array.isArray(raw?.headlines?.product) ? raw.headlines.product : [],
-          analysis,
-          language: normalizedLang,
-          country,
-          allowedUrls,
-          fallbackUrl,
-        }),
-        repairInvalidItems({
-          section: "promotion",
-          items: Array.isArray(raw?.headlines?.promotion)
-            ? raw.headlines.promotion
-            : [],
-          analysis,
-          language: normalizedLang,
-          country,
-          allowedUrls,
-          fallbackUrl,
-        }),
-        repairInvalidItems({
-          section: "benefits",
-          items: Array.isArray(raw?.headlines?.benefits)
-            ? raw.headlines.benefits
-            : [],
-          analysis,
-          language: normalizedLang,
-          country,
-          allowedUrls,
-          fallbackUrl,
-        }),
-        repairInvalidItems({
-          section: "descriptions",
-          items: Array.isArray(raw?.descriptions) ? raw.descriptions : [],
-          analysis,
-          language: normalizedLang,
-          country,
-          allowedUrls,
-          fallbackUrl,
-        }),
-        repairInvalidItems({
-          section: "sitelinks",
-          items: Array.isArray(raw?.sitelinks) ? raw.sitelinks : [],
-          analysis,
-          language: normalizedLang,
-          country,
-          allowedUrls,
-          fallbackUrl,
-        }),
-      ]);
+    const product = await repairInvalidItems({
+      section: "product",
+      items: Array.isArray(raw?.headlines?.product) ? raw.headlines.product : [],
+      analysis,
+      language: normalizedLang,
+      country,
+      allowedUrls,
+      fallbackUrl,
+    });
+    const promotion = await repairInvalidItems({
+      section: "promotion",
+      items: Array.isArray(raw?.headlines?.promotion)
+        ? raw.headlines.promotion
+        : [],
+      analysis,
+      language: normalizedLang,
+      country,
+      allowedUrls,
+      fallbackUrl,
+    });
+    const benefits = await repairInvalidItems({
+      section: "benefits",
+      items: Array.isArray(raw?.headlines?.benefits)
+        ? raw.headlines.benefits
+        : [],
+      analysis,
+      language: normalizedLang,
+      country,
+      allowedUrls,
+      fallbackUrl,
+    });
+    const descriptions = await repairInvalidItems({
+      section: "descriptions",
+      items: Array.isArray(raw?.descriptions) ? raw.descriptions : [],
+      analysis,
+      language: normalizedLang,
+      country,
+      allowedUrls,
+      fallbackUrl,
+    });
+    const sitelinks = await repairInvalidItems({
+      section: "sitelinks",
+      items: Array.isArray(raw?.sitelinks) ? raw.sitelinks : [],
+      analysis,
+      language: normalizedLang,
+      country,
+      allowedUrls,
+      fallbackUrl,
+    });
 
     return {
       headlines: { product, promotion, benefits },

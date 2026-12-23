@@ -4,6 +4,14 @@
  * sem expor credenciais no frontend.
  */
 
+function resolveGeminiModel() {
+  const raw = (process.env.GEMINI_MODEL || "").trim().replace(/^models\//i, "");
+  if (!raw || /^gemini-(1\.5|2\.0|2\.5)-/i.test(raw)) {
+    return "gemini-helium";
+  }
+  return raw;
+}
+
 export function getAiConfigurationStatus() {
   const configuredProvider = (process.env.AI_PROVIDER || "").trim().toLowerCase();
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -24,7 +32,7 @@ export function getAiConfigurationStatus() {
     provider: activeProvider,
     model:
       activeProvider === "gemini"
-        ? process.env.GEMINI_MODEL || "gemini-2.5-flash"
+        ? resolveGeminiModel()
         : activeProvider === "openai"
         ? process.env.OPENAI_MODEL || "gpt-4o-mini"
         : null,
@@ -64,75 +72,111 @@ function parseJsonResponse(rawText) {
   }
 }
 
+const TRANSIENT_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function callGeminiJson({
   systemPrompt,
   userPrompt,
   temperature = 0.4,
   timeoutMs = 45000,
+  maxRetries = 2,
 }) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = resolveGeminiModel();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent`;
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userPrompt }],
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
           },
-        ],
-        generationConfig: {
-          temperature,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            temperature,
+            responseMimeType: "application/json",
+          },
+        }),
+      });
 
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => "");
-      const err = new Error(
-        `Falha na comunicação com o provedor Gemini (HTTP ${response.status}).`
-      );
-      err.code = "AI_PROVIDER_ERROR";
-      err.details = errorBody.slice(0, 300);
+      if (!response.ok) {
+        const errorBody = await response.text().catch(() => "");
+        let apiMessage = "";
+        try {
+          const parsedErr = JSON.parse(errorBody);
+          apiMessage = parsedErr?.error?.message || "";
+        } catch {
+          apiMessage = "";
+        }
+
+        if (TRANSIENT_STATUS_CODES.has(response.status) && attempt < maxRetries) {
+          clearTimeout(timer);
+          await sleep(1000 * (attempt + 1) + Math.floor(Math.random() * 500));
+          continue;
+        }
+
+        const friendlyHint =
+          response.status === 503
+            ? "O serviço da API Gemini está temporariamente indisponível ou sobrecarregado. Tente novamente em alguns segundos."
+            : response.status === 429
+            ? "Limite de requisições da API Gemini atingido no momento. Aguarde alguns segundos e tente novamente."
+            : "";
+
+        const err = new Error(
+          `Falha na comunicação com o provedor Gemini (HTTP ${response.status}${
+            apiMessage ? `: ${apiMessage}` : ""
+          }).${friendlyHint ? ` ${friendlyHint}` : ""}`
+        );
+        err.code = "AI_PROVIDER_ERROR";
+        err.details = errorBody.slice(0, 300);
+        throw err;
+      }
+
+      const data = await response.json();
+      const text =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p?.text || "")
+          .join("") || "";
+
+      return parseJsonResponse(text);
+    } catch (err) {
+      clearTimeout(timer);
+      if (err?.name === "AbortError") {
+        if (attempt < maxRetries) {
+          await sleep(800 * (attempt + 1));
+          continue;
+        }
+        const timeoutErr = new Error(
+          "Tempo limite excedido ao aguardar resposta da IA."
+        );
+        timeoutErr.code = "AI_TIMEOUT";
+        throw timeoutErr;
+      }
       throw err;
+    } finally {
+      clearTimeout(timer);
     }
-
-    const data = await response.json();
-    const text =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p?.text || "")
-        .join("") || "";
-
-    return parseJsonResponse(text);
-  } catch (err) {
-    if (err?.name === "AbortError") {
-      const timeoutErr = new Error(
-        "Tempo limite excedido ao aguardar resposta da IA."
-      );
-      timeoutErr.code = "AI_TIMEOUT";
-      throw timeoutErr;
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
