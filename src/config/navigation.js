@@ -13,6 +13,7 @@ import {
   Activity,
   FileSpreadsheet,
   Users,
+  Sparkles,
 } from "lucide-react";
 
 /**
@@ -120,6 +121,12 @@ export const SIDEBAR_GROUPS = [
         icon: TrendingUp,
         description: "Envio de conversões offline via GCLID",
       },
+      {
+        label: "Títulos, descrições e sitelinks",
+        href: "/titulos-descricoes-sitelinks",
+        icon: Sparkles,
+        description: "Gerador de anúncios de Google Ads com IA",
+      },
     ],
   },
   {
@@ -180,6 +187,11 @@ export const ROUTE_META = {
     title: "Google Ads",
     group: "Integrações",
     breadcrumb: ["TrackFlow", "Integrações", "Google Ads"],
+  },
+  "/titulos-descricoes-sitelinks": {
+    title: "Títulos, descrições e sitelinks",
+    group: "Integrações",
+    breadcrumb: ["TrackFlow", "Integrações", "Títulos, descrições e sitelinks"],
   },
   "/configuracoes": {
     title: "Configurações",

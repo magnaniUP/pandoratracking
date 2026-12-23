@@ -555,3 +555,26 @@ model AuditLog {
   @@index([created_at])
   @@map("audit_logs")
 }
+
+// =========================================================================
+// 15. MODELO: AdGeneration (Histórico de Títulos, Descrições e Sitelinks)
+// =========================================================================
+model AdGeneration {
+  id                   String   @id @default(uuid())
+  user_id              String   @db.Uuid
+  source_url           String   @db.Text
+  product_name         String   @db.VarChar(255)
+  target_country       String?  @db.VarChar(100)
+  language             String   @db.VarChar(20)
+  analysis_json        Json
+  headlines_json       Json
+  descriptions_json    Json
+  sitelinks_json       Json
+  policy_warnings_json Json?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  @@index([user_id])
+  @@index([user_id, created_at])
+  @@map("ad_generations")
+}
