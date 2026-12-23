@@ -7,7 +7,7 @@
 function resolveGeminiModel() {
   const raw = (process.env.GEMINI_MODEL || "").trim().replace(/^models\//i, "");
   if (!raw || /^gemini-(1\.5|2\.0|2\.5)-/i.test(raw)) {
-    return "gemini-helium";
+    return "gemini-3.5-flash-lite";
   }
   return raw;
 }
