@@ -13,9 +13,9 @@ export const GOOGLE_ADS_LIMITS = {
 };
 
 export const EXPECTED_COUNTS = {
-  headlineGroup: 10,
-  totalHeadlines: 30,
-  descriptions: 10,
+  headlineGroup: 30,
+  totalHeadlines: 90,
+  descriptions: 30,
   sitelinks: 10,
 };
 
@@ -68,12 +68,47 @@ export function validateTextField(text, maxLength, { allowEmpty = false } = {}) 
   };
 }
 
-export function validateHeadline(text) {
-  return validateTextField(text, GOOGLE_ADS_LIMITS.headline);
+export function extractOriginalText(item) {
+  if (typeof item === "string") return item;
+  if (item && typeof item === "object" && typeof item.original === "string") {
+    return item.original;
+  }
+  return "";
 }
 
-export function validateDescription(text) {
-  return validateTextField(text, GOOGLE_ADS_LIMITS.description);
+export function extractPtText(item) {
+  if (item && typeof item === "object" && typeof item.pt === "string") {
+    return item.pt;
+  }
+  return "";
+}
+
+export function validateHeadline(item) {
+  const originalCheck = validateTextField(
+    extractOriginalText(item),
+    GOOGLE_ADS_LIMITS.headline
+  );
+  const ptText = extractPtText(item);
+  return {
+    ...originalCheck,
+    ...(ptText
+      ? { ptCheck: validateTextField(ptText, GOOGLE_ADS_LIMITS.headline) }
+      : {}),
+  };
+}
+
+export function validateDescription(item) {
+  const originalCheck = validateTextField(
+    extractOriginalText(item),
+    GOOGLE_ADS_LIMITS.description
+  );
+  const ptText = extractPtText(item);
+  return {
+    ...originalCheck,
+    ...(ptText
+      ? { ptCheck: validateTextField(ptText, GOOGLE_ADS_LIMITS.description) }
+      : {}),
+  };
 }
 
 export function validateSitelink(sitelink, allowedUrls = []) {
@@ -121,7 +156,7 @@ export function validateSitelink(sitelink, allowedUrls = []) {
 }
 
 /**
- * Valida todo o conjunto gerado (30 títulos em 3 grupos, 10 descrições, 10 sitelinks).
+ * Valida todo o conjunto gerado (90 títulos em 3 grupos, 30 descrições, 10 sitelinks).
  */
 export function validateAdBundle(bundle, allowedUrls = []) {
   const group1 = Array.isArray(bundle?.headlines?.product)

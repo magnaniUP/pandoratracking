@@ -5,6 +5,8 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import {
   GOOGLE_ADS_LIMITS,
+  extractOriginalText,
+  extractPtText,
   validateDescription,
   validateHeadline,
   validateSitelink,
@@ -81,25 +83,24 @@ export default function AdResultsPanel({
     {
       key: "product",
       target: "group1",
-      title: "Grupo 1 — Sobre o Produto",
-      subtitle: "Nome do produto, marca, identificação comercial e oferta oficial.",
+      title: "Grupo 1 — Qualidade e Benefícios",
+      subtitle: "Foco: Produto + Qualidade, marca e oferta oficial.",
       items: productList,
       checks: g1Checks,
     },
     {
       key: "promotion",
       target: "group2",
-      title: "Grupo 2 — Sobre a Promoção",
-      subtitle: "Preço, desconto, economia, frete e condições reais comprovadas.",
+      title: "Grupo 2 — Promoção e Descontos",
+      subtitle: "Foco: Oferta, preço, desconto, economia e valor.",
       items: promotionList,
       checks: g2Checks,
     },
     {
       key: "benefits",
       target: "group3",
-      title: "Grupo 3 — Benefícios e Necessidades",
-      subtitle:
-        "Necessidades do cliente e benefícios reais, sem jargões técnicos.",
+      title: "Grupo 3 — Dor do Lead",
+      subtitle: "Foco: Solução, alívio e bem-estar para o público.",
       items: benefitsList,
       checks: g3Checks,
     },
@@ -111,7 +112,7 @@ export default function AdResultsPanel({
       onCopyBatch(null, label, true);
       return;
     }
-    onCopyBatch(items.join("\n"), label, false);
+    onCopyBatch(items.map(extractOriginalText).join("\n"), label, false);
   };
 
   const handleCopyAllHeadlines = () => {
@@ -120,12 +121,36 @@ export default function AdResultsPanel({
       onCopyBatch(null, "Todos os títulos", true);
       return;
     }
+    const text = [...productList, ...promotionList, ...benefitsList]
+      .map(extractOriginalText)
+      .join("\n");
+    onCopyBatch(text, `Todos os ${allChecks.length} títulos`, false);
+  };
+
+  const handleCopyAllHeadlinesBilingual = () => {
+    const allChecks = [...g1Checks, ...g2Checks, ...g3Checks];
+    if (allChecks.some((c) => !c.valid)) {
+      onCopyBatch(null, "Todos os títulos (bilíngue)", true);
+      return;
+    }
+    const formatGroup = (label, list) =>
+      `=== ${label} ===\n` +
+      list
+        .map((item, idx) => {
+          const orig = extractOriginalText(item);
+          const pt = extractPtText(item);
+          return pt && pt !== orig
+            ? `${idx + 1}. [Original]: ${orig}\n   [Português]: ${pt}`
+            : `${idx + 1}. ${orig}`;
+        })
+        .join("\n");
+
     const text = [
-      ...productList,
-      ...promotionList,
-      ...benefitsList,
-    ].join("\n");
-    onCopyBatch(text, "Todos os 30 títulos", false);
+      formatGroup("Grupo 1: Qualidade e Benefícios", productList),
+      formatGroup("Grupo 2: Promoção e Descontos", promotionList),
+      formatGroup("Grupo 3: Dor do Lead", benefitsList),
+    ].join("\n\n");
+    onCopyBatch(text, "Todos os títulos (bilíngue)", false);
   };
 
   const handleCopyAllDescriptions = () => {
@@ -133,7 +158,28 @@ export default function AdResultsPanel({
       onCopyBatch(null, "Todas as descrições", true);
       return;
     }
-    onCopyBatch((descriptions || []).join("\n"), "Todas as 10 descrições", false);
+    onCopyBatch(
+      (descriptions || []).map(extractOriginalText).join("\n"),
+      `Todas as ${(descriptions || []).length} descrições`,
+      false
+    );
+  };
+
+  const handleCopyAllDescriptionsBilingual = () => {
+    if (descChecks.some((c) => !c.valid)) {
+      onCopyBatch(null, "Todas as descrições (bilíngue)", true);
+      return;
+    }
+    const text = (descriptions || [])
+      .map((item, idx) => {
+        const orig = extractOriginalText(item);
+        const pt = extractPtText(item);
+        return pt && pt !== orig
+          ? `${idx + 1}. [Original]: ${orig}\n   [Português]: ${pt}`
+          : `${idx + 1}. ${orig}`;
+      })
+      .join("\n\n");
+    onCopyBatch(text, "Todas as descrições (bilíngue)", false);
   };
 
   const handleCopyAllSitelinks = () => {
@@ -255,14 +301,24 @@ export default function AdResultsPanel({
                 </strong>
                 .
               </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={Copy}
-                onClick={handleCopyAllHeadlines}
-              >
-                Copiar todos os títulos
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Copy}
+                  onClick={handleCopyAllHeadlinesBilingual}
+                >
+                  Copiar bilíngue
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Copy}
+                  onClick={handleCopyAllHeadlines}
+                >
+                  Copiar todos os títulos
+                </Button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -311,8 +367,16 @@ export default function AdResultsPanel({
                   </div>
 
                   <div className="space-y-2.5">
-                    {group.items.map((text, idx) => {
+                    {group.items.map((item, idx) => {
                       const check = group.checks[idx];
+                      const origText = extractOriginalText(item);
+                      const ptText = extractPtText(item);
+                      const showPt =
+                        typeof item === "object" &&
+                        item !== null &&
+                        ptText &&
+                        ptText !== origText;
+
                       return (
                         <div
                           key={idx}
@@ -330,7 +394,7 @@ export default function AdResultsPanel({
                               <CharCounter check={check} />
                               <button
                                 type="button"
-                                onClick={() => onCopyText(text)}
+                                onClick={() => onCopyText(origText)}
                                 title="Copiar título"
                                 className="p-1 rounded-lg text-[#4A5D78] hover:text-[#1769C2] hover:bg-[#EDF4FE] transition-colors"
                               >
@@ -340,12 +404,27 @@ export default function AdResultsPanel({
                           </div>
                           <input
                             type="text"
-                            value={text}
+                            value={origText}
                             onChange={(e) =>
-                              onUpdateHeadline(group.key, idx, e.target.value)
+                              onUpdateHeadline(group.key, idx, e.target.value, "original")
                             }
                             className="w-full text-xs sm:text-sm font-medium text-[#123B70] bg-transparent border border-transparent focus:border-[#54A3F7] focus:bg-white rounded-lg px-2 py-1 focus:outline-none"
                           />
+                          {showPt && (
+                            <div className="flex items-center gap-1.5 pt-1 border-t border-[#F0F4FA]">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8EA4C7] shrink-0">
+                                PT:
+                              </span>
+                              <input
+                                type="text"
+                                value={ptText}
+                                onChange={(e) =>
+                                  onUpdateHeadline(group.key, idx, e.target.value, "pt")
+                                }
+                                className="w-full text-[11px] text-[#4A5D78] bg-transparent border border-transparent focus:border-[#54A3F7] focus:bg-white rounded px-1.5 py-0.5 focus:outline-none"
+                              />
+                            </div>
+                          )}
                           {!check.valid && (
                             <p className="text-[11px] text-rose-600 font-medium">
                               {check.isEmpty
@@ -390,6 +469,14 @@ export default function AdResultsPanel({
                     : "Regenerar descrições"}
                 </Button>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Copy}
+                  onClick={handleCopyAllDescriptionsBilingual}
+                >
+                  Copiar bilíngue
+                </Button>
+                <Button
                   variant="secondary"
                   size="sm"
                   icon={Copy}
@@ -403,6 +490,14 @@ export default function AdResultsPanel({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {(descriptions || []).map((desc, idx) => {
                 const check = descChecks[idx];
+                const origText = extractOriginalText(desc);
+                const ptText = extractPtText(desc);
+                const showPt =
+                  typeof desc === "object" &&
+                  desc !== null &&
+                  ptText &&
+                  ptText !== origText;
+
                 return (
                   <div
                     key={idx}
@@ -420,7 +515,7 @@ export default function AdResultsPanel({
                         <CharCounter check={check} />
                         <button
                           type="button"
-                          onClick={() => onCopyText(desc)}
+                          onClick={() => onCopyText(origText)}
                           title="Copiar descrição"
                           className="p-1 rounded-lg text-[#4A5D78] hover:text-[#1769C2] hover:bg-[#EDF4FE] transition-colors"
                         >
@@ -430,10 +525,27 @@ export default function AdResultsPanel({
                     </div>
                     <textarea
                       rows={2}
-                      value={desc}
-                      onChange={(e) => onUpdateDescription(idx, e.target.value)}
+                      value={origText}
+                      onChange={(e) =>
+                        onUpdateDescription(idx, e.target.value, "original")
+                      }
                       className="w-full text-xs sm:text-sm text-[#123B70] bg-white border border-[#E4ECF6] focus:border-[#54A3F7] rounded-xl px-3 py-2 focus:outline-none resize-none"
                     />
+                    {showPt && (
+                      <div className="flex items-start gap-1.5 pt-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#8EA4C7] shrink-0 mt-1.5">
+                          PT:
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={ptText}
+                          onChange={(e) =>
+                            onUpdateDescription(idx, e.target.value, "pt")
+                          }
+                          className="w-full text-[11px] text-[#4A5D78] bg-white/70 border border-[#E4ECF6] focus:border-[#54A3F7] rounded-lg px-2.5 py-1.5 focus:outline-none resize-none"
+                        />
+                      </div>
+                    )}
                     {!check.valid && (
                       <p className="text-[11px] text-rose-600 font-medium">
                         {check.isEmpty
@@ -540,6 +652,11 @@ export default function AdResultsPanel({
                           }
                           className="w-full text-xs sm:text-sm font-semibold text-[#123B70] bg-white border border-[#E4ECF6] focus:border-[#54A3F7] rounded-xl px-3 py-1.5 focus:outline-none"
                         />
+                        {sl.titlePt && sl.titlePt !== sl.title && (
+                          <p className="text-[11px] text-[#4A5D78] mt-1 px-1">
+                            <span className="font-bold text-[#8EA4C7]">PT:</span> {sl.titlePt}
+                          </p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -562,6 +679,11 @@ export default function AdResultsPanel({
                             }
                             className="w-full text-xs text-[#123B70] bg-white border border-[#E4ECF6] focus:border-[#54A3F7] rounded-xl px-3 py-1.5 focus:outline-none"
                           />
+                          {sl.description1Pt && sl.description1Pt !== sl.description1 && (
+                            <p className="text-[11px] text-[#4A5D78] mt-1 px-1">
+                              <span className="font-bold text-[#8EA4C7]">PT:</span> {sl.description1Pt}
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -583,6 +705,11 @@ export default function AdResultsPanel({
                             }
                             className="w-full text-xs text-[#123B70] bg-white border border-[#E4ECF6] focus:border-[#54A3F7] rounded-xl px-3 py-1.5 focus:outline-none"
                           />
+                          {sl.description2Pt && sl.description2Pt !== sl.description2 && (
+                            <p className="text-[11px] text-[#4A5D78] mt-1 px-1">
+                              <span className="font-bold text-[#8EA4C7]">PT:</span> {sl.description2Pt}
+                            </p>
+                          )}
                         </div>
                       </div>
 

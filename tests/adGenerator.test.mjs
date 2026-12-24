@@ -140,13 +140,32 @@ test("4. Contagem Unicode e validação de limites do Google Ads", () => {
   };
   assert.equal(validateSitelink(validSitelink).valid, true);
 
+  assert.equal(validateHeadline({ original: polishText, pt: "Em vez de 198 só 99!" }).valid, true);
+  assert.equal(validateDescription({ original: "a".repeat(90), pt: "a".repeat(90) }).valid, true);
+  assert.equal(validateDescription({ original: "a".repeat(91), pt: "a".repeat(50) }).valid, false);
+
+  const validBundle = validateAdBundle({
+    headlines: {
+      product: Array(30).fill({ original: "Produto Oficial", pt: "Produto Oficial" }),
+      promotion: Array(30).fill({ original: "Oferta Especial", pt: "Oferta Especial" }),
+      benefits: Array(30).fill({ original: "Mais conforto", pt: "Mais conforto" }),
+    },
+    descriptions: Array(30).fill({
+      original: "Descrição válida dentro do limite.",
+      pt: "Descrição válida dentro do limite.",
+    }),
+    sitelinks: Array(10).fill(validSitelink),
+  });
+  assert.equal(validBundle.allValid, true);
+  assert.equal(validBundle.countsValid, true);
+
   const invalidBundle = validateAdBundle({
     headlines: {
-      product: Array(10).fill("Produto Oficial"),
-      promotion: Array(10).fill("Oferta Especial"),
-      benefits: Array(9).fill("Mais conforto"), // falta 1
+      product: Array(30).fill("Produto Oficial"),
+      promotion: Array(30).fill("Oferta Especial"),
+      benefits: Array(29).fill("Mais conforto"), // falta 1
     },
-    descriptions: Array(10).fill("Descrição válida dentro do limite."),
+    descriptions: Array(30).fill("Descrição válida dentro do limite."),
     sitelinks: Array(10).fill(validSitelink),
   });
   assert.equal(invalidBundle.allValid, false);

@@ -5,6 +5,10 @@ import AppLayout from "@/components/layout/AppLayout";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { AD_LANGUAGES } from "@/lib/adGenerator/languages";
+import {
+  extractOriginalText,
+  extractPtText,
+} from "@/lib/adGenerator/validators";
 import AnalysisSummaryCard from "@/components/adGenerator/AnalysisSummaryCard";
 import AdResultsPanel from "@/components/adGenerator/AdResultsPanel";
 import HistoryPanel from "@/components/adGenerator/HistoryPanel";
@@ -173,7 +177,7 @@ export default function TitulosDescricoesSitelinksPage() {
         type: "success",
         title: "Anúncios gerados!",
         message:
-          "30 títulos, 10 descrições e 10 sitelinks prontos para revisão.",
+          "90 títulos, 30 descrições e 10 sitelinks prontos para revisão.",
       });
     } catch {
       setErrorBanner("Erro de comunicação ao gerar anúncios.");
@@ -243,20 +247,30 @@ export default function TitulosDescricoesSitelinksPage() {
     }
   };
 
-  const handleUpdateHeadline = (groupKey, index, value) => {
+  const handleUpdateHeadline = (groupKey, index, value, field = "original") => {
     setHeadlines((prev) => {
       if (!prev) return prev;
       const updatedGroup = [...(prev[groupKey] || [])];
-      updatedGroup[index] = value;
+      const current = updatedGroup[index];
+      if (current && typeof current === "object") {
+        updatedGroup[index] = { ...current, [field]: value };
+      } else {
+        updatedGroup[index] = value;
+      }
       return { ...prev, [groupKey]: updatedGroup };
     });
   };
 
-  const handleUpdateDescription = (index, value) => {
+  const handleUpdateDescription = (index, value, field = "original") => {
     setDescriptions((prev) => {
       if (!prev) return prev;
       const updated = [...prev];
-      updated[index] = value;
+      const current = updated[index];
+      if (current && typeof current === "object") {
+        updated[index] = { ...current, [field]: value };
+      } else {
+        updated[index] = value;
+      }
       return updated;
     });
   };
@@ -382,12 +396,17 @@ export default function TitulosDescricoesSitelinksPage() {
 
   const handleCopyHistoryItem = async (item) => {
     const h = item.headlines_json || {};
+    const formatEntry = (entry) => {
+      const orig = extractOriginalText(entry);
+      const pt = extractPtText(entry);
+      return pt && pt !== orig ? `${orig}  [PT: ${pt}]` : orig;
+    };
     const allHeadlines = [
       ...(h.product || []),
       ...(h.promotion || []),
       ...(h.benefits || []),
-    ];
-    const allDescriptions = item.descriptions_json || [];
+    ].map(formatEntry);
+    const allDescriptions = (item.descriptions_json || []).map(formatEntry);
     const allSitelinks = (item.sitelinks_json || []).map(
       (sl, idx) =>
         `Sitelink ${idx + 1}: ${sl.title} | ${sl.description1} | ${sl.description2} | ${sl.url}`
